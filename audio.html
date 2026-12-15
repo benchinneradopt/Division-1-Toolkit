@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Browser - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.layout{grid-template-columns:1fr 380px}
+#top{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#top input[type=search]{flex:1;min-width:220px}
+#crumb{padding:6px 14px;font-size:12px;color:var(--dim)}
+#crumb a{color:var(--accent);cursor:pointer}
+.it{display:flex;gap:10px;align-items:center}
+.it .play{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#1d2126;color:var(--dim);cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center}
+.it .play:hover{color:var(--accent);border-color:var(--accent)}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+.it .sub{color:var(--dim);font-size:11px;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+#side .sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+#side .acts{display:grid;gap:6px}
+audio{width:100%;margin-top:8px}
+#vgmBox input{width:100%;margin:6px 0}
+#vgmModal{position:fixed;inset:0;background:rgba(10,11,13,.82);z-index:65;display:none;align-items:center;justify-content:center}
+#vgmModal.open{display:flex}
+#vgmModal .box{background:#1a1d21;border:1px solid var(--line);border-radius:10px;padding:22px;width:560px;max-width:94vw}
+#vgmModal h2{font-size:17px;margin:0 0 8px}
+#vgmModal p{color:var(--dim);margin:0 0 12px;font-size:13px}
+#vgmModal .row{justify-content:flex-end}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>AUDIO BROWSER</span></h1><span class="status" id="status">starting…</span></header>
+<div class="layout">
+  <div class="pane" style="display:flex;flex-direction:column;overflow:hidden">
+    <div id="top">
+      <select id="source"></select>
+      <input type="search" id="q" placeholder="Search names and Wwise paths (e.g. AK74, footstep, cdc, ann_)">
+      <button class="btn sec" id="prev">◀</button><span class="muted" id="page"></span><button class="btn sec" id="next">▶</button>
+    </div>
+    <div id="crumb"></div>
+    <div class="list" id="list" style="flex:1;overflow:auto"></div>
+  </div>
+  <div class="pane" id="side">
+    <div class="sec"><h2 id="aName" style="word-break:break-all;font-size:14px">Nothing selected</h2>
+      <div id="aInfo" class="kv"></div>
+      <audio id="player" controls></audio>
+      <div id="aMsg" class="muted" style="font-size:12px;margin-top:6px"></div>
+    </div>
+    <div class="sec acts">
+      <button class="btn" id="playBtn" disabled>▶ Play</button>
+      <div class="row" style="gap:6px"><button class="btn sec" id="wemBtn" disabled style="flex:1">Export .wem</button><button class="btn sec" id="wavBtn" disabled style="flex:1">Export .wav</button></div>
+      <button class="btn sec" id="addBtn" disabled>Add to selection</button>
+      <div id="job" class="muted" style="font-size:12px"></div>
+    </div>
+    <div class="sec">
+      <h3 style="margin-top:0">Selection <span id="selCount" class="pill">0</span></h3>
+      <p class="muted" style="font-size:12px;margin:0 0 8px">Ctrl+click sounds to collect them.</p>
+      <div class="acts">
+        <div class="row" style="gap:6px"><button class="btn sec" id="selWem" disabled style="flex:1">Export .wem</button><button class="btn sec" id="selWav" disabled style="flex:1">Export .wav</button></div>
+        <button class="btn sec" id="selSend" disabled>Send to Toolkit</button>
+        <button class="btn sec" id="selList" disabled>Export list file…</button>
+        <button class="btn sec" id="selClear" disabled>Clear</button>
+      </div>
+    </div>
+    <div class="sec" id="vgmBox">
+      <h3 style="margin-top:0">vgmstream (for playing)</h3>
+      <div class="row" style="margin-bottom:6px"><button class="btn sec" id="vgmDl">Download vgmstream…</button></div>
+      <p class="muted" style="font-size:12px;margin:0">The game's audio is Wwise Vorbis. Browsers can't play it, so this app converts it with <b>vgmstream-cli</b>, a free tool you download yourself from vgmstream.org. Unzip it and pick <span class="mono">vgmstream-cli.exe</span>, or put it in a <span class="mono">tools\vgmstream</span> folder next to this app.</p>
+      <input type="text" id="vgmPath" placeholder="C:\Tools\vgmstream\vgmstream-cli.exe">
+      <div class="row"><button class="btn sec" id="vgmSave">Save</button><span id="vgmMsg" class="muted" style="font-size:12px"></span></div>
+    </div>
+  </div>
+</div>
+<div id="vgmModal"><div class="box">
+  <h2>One-time setup to play sounds</h2>
+  <p>The game's audio is in Wwise Vorbis format, which browsers can't play directly. The Audio Browser converts each sound with <b>vgmstream</b>, a free, open-source tool. Click below to download the official release from GitHub (<span class="mono" id="vgmUrl"></span>, a few MB). It is saved in <span class="mono" id="vgmDir"></span>.</p>
+  <p>Already have it? Pick <span class="mono">vgmstream-cli.exe</span> in the vgmstream box on the right instead.</p>
+  <div id="vgmJob" class="muted" style="font-size:12px;margin-bottom:10px"></div>
+  <div class="row"><button class="btn sec" id="vgmCancel">Not now</button><button class="btn" id="vgmGet">Download vgmstream</button></div>
+</div></div>
+<script src="/static/common.js"></script>
+<script>
+let ST = null, SRC = 'sound', PAGE = 0, LIMIT = 300, CUR = null, ONLY = null, BACK = null;
+const SEL = new Set();
+
+async function status() {
+  ST = await api('/api/status');
+  $('#status').textContent = ST.loaded ? `v${ST.version} · ${fmt(ST.loose)} streamed sounds · ${ST.banks} banks · ${ST.languages.length} voice languages · ${ST.vgmstream ? 'vgmstream ready' : 'vgmstream not set'}` : (ST.error || 'not loaded');
+  if (ST.loaded && !$('#source').options.length) {
+    $('#source').add(new Option('Sound effects & music (streamed)', 'sound'));
+    $('#source').add(new Option('Sound banks (.bnk)', 'banks'));
+    ST.languages.forEach(l => $('#source').add(new Option('Voice lines - ' + l, 'voice:' + l)));
+    const en = ST.languages.find(l => l.startsWith('english'));
+  }
+  $('#vgmPath').value = ST.vgmstream || '';
+  $('#vgmMsg').innerHTML = ST.vgmstream ? '<span class="pill ok">found</span>' : '<span class="pill warn">not set</span>';
+}
+
+async function load() {
+  if (!ST || !ST.loaded) return;
+  let r;
+  if (ONLY) r = await api('/api/audio/names', {names: ONLY.names});
+  else r = await api('/api/audio/list?' + new URLSearchParams({source: SRC, q: $('#q').value, offset: PAGE * LIMIT, limit: LIMIT}));
+  const pages = Math.max(1, Math.ceil(r.total / LIMIT));
+  $('#page').textContent = `${fmt(r.total)} · ${PAGE + 1}/${pages}`;
+  $('#prev').disabled = PAGE === 0; $('#next').disabled = PAGE + 1 >= pages;
+  $('#crumb').innerHTML = ONLY ? `Showing ${esc(ONLY.label)} · <a id="back">back</a>` : SRC.startsWith('bank:') ? `Bank <b>${esc(SRC.slice(5).split('/').pop())}</b> · <a id="back">all banks</a>` : '';
+  if ($('#back')) $('#back').onclick = () => { ONLY = null; if (SRC.startsWith('bank:')) SRC = 'banks'; PAGE = 0; load(); };
+  const L = $('#list'); L.innerHTML = '';
+  r.items.forEach(it => {
+    const d = document.createElement('div'); d.className = 'it' + (it.src === CUR ? ' on' : '') + (SEL.has(it.src) ? ' chk' : ''); d.title = it.src;
+    d.innerHTML = (it.bank ? '<span class="play" title="Open bank">▸</span>' : '<span class="play" title="Play">▶</span>') +
+      `<span class="nm">${esc(it.name)}</span><span class="sub">${esc((it.path || '').split('\\').slice(-3, -1).join(' › ') || it.group || '')}</span>`;
+    d.querySelector('.play').onclick = ev => { ev.stopPropagation(); it.bank ? openBank(it.src) : (select(it, d), play()); };
+    d.onclick = ev => { if (ev.ctrlKey || ev.metaKey) { if (!it.bank) toggleSel(it.src, d); } else if (it.bank) select(it, d); else select(it, d); };
+    d.ondblclick = () => it.bank ? openBank(it.src) : play();
+    d.oncontextmenu = ev => DT.menu(ev, it.bank ? [['Open bank', () => openBank(it.src)], ['Send bank to Toolkit', () => DT.send('toolkit', {kind: 'files', archive: 'main', names: [it.src]})]] :
+      [['Play', () => { select(it, d); play(); }], [SEL.has(it.src) ? 'Remove from selection' : 'Add to selection', () => toggleSel(it.src, d)], ['Export .wem', () => exp([it.src], false)], ['Export .wav', () => exp([it.src], true)]]);
+    L.append(d);
+  });
+}
+
+function openBank(b) { SRC = 'bank:' + b; ONLY = null; PAGE = 0; $('#q').value = ''; load(); }
+
+async function select(it, el) {
+  CUR = it.src; $$('#list .it').forEach(d => d.classList.toggle('on', d === el));
+  $('#aName').textContent = it.name; $('#aInfo').innerHTML = ''; $('#aMsg').textContent = '';
+  ['#playBtn', '#wemBtn', '#wavBtn', '#addBtn'].forEach(s => $(s).disabled = !!it.bank);
+  try {
+    const i = await api('/api/audio/info?src=' + encodeURIComponent(it.src));
+    if (CUR !== it.src) return;
+    const rows = i.bank ? [['Type', 'Wwise sound bank'], ['Bank ID', i.bank_id], ['Version', i.version], ['Sounds inside', fmt(i.sounds)], ['Sections', i.sections.join(', ')]] :
+      [['Codec', i.codec], ['Channels', i.channels], ['Sample rate', fmt(i.rate) + ' Hz'], ['Length', i.seconds ? i.seconds.toFixed(2) + ' s' : '-'], ['Size', fmtBytes(i.bytes)],
+       ...(i.wwise_name ? [['Wwise name', i.wwise_name], ['Bank list', i.in_bank]] : [])];
+    $('#aInfo').innerHTML = rows.map(([k, v]) => `<b>${k}</b><span style="word-break:break-all">${esc(v)}</span>`).join('');
+    if (i.wwise_path) $('#aMsg').textContent = i.wwise_path;
+    if (i.bank) $('#aMsg').innerHTML = `<button class="btn sec" id="openB">Open this bank</button>`, $('#openB').onclick = () => openBank(it.src);
+  } catch (e) { $('#aMsg').textContent = e.message; }
+}
+
+async function play() {
+  if (!CUR) return;
+  if (!ST.vgmstream) { openVgm(); return; }
+  $('#aMsg').textContent = 'Converting…';
+  const url = '/api/audio/play?src=' + encodeURIComponent(CUR);
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error((await r.json()).error);
+    const blob = await r.blob(); const p = $('#player');
+    if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src);
+    p.src = URL.createObjectURL(blob); await p.play(); $('#aMsg').textContent = '';
+  } catch (e) { $('#aMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); }
+}
+
+function toggleSel(src, el) { SEL.has(src) ? SEL.delete(src) : SEL.add(src); if (el) el.classList.toggle('chk'); updSel(); }
+function updSel() { $('#selCount').textContent = SEL.size; ['#selWem', '#selWav', '#selSend', '#selList', '#selClear'].forEach(s => $(s).disabled = !SEL.size); }
+
+function exp(srcs, wav) {
+  api('/api/audio/export', {srcs, wav}).then(() => {
+    const tick = async () => { const j = await api('/api/job'); if (j.running) { $('#job').textContent = j.message + '…'; setTimeout(tick, 600); }
+      else if (j.error) $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(j.error);
+      else $('#job').innerHTML = `<span class="pill ok">done</span> ${j.result.exported} exported to <span class="mono">${esc(j.result.out)}</span>` + (j.result.failed_count ? `<br><span class="pill bad">${j.result.failed_count} failed</span> ${esc(j.result.failed[0] || '')}` : ''); };
+    tick();
+  }).catch(e => $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message));
+}
+// sounds inside banks travel as the bank file (the Toolkit extracts whole archive files)
+const archiveNames = () => [...new Set([...SEL].map(s => s.split('#')[0]))];
+
+$('#source').onchange = e => { SRC = e.target.value; ONLY = null; PAGE = 0; load(); };
+let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(() => { PAGE = 0; load(); }, 250); };
+$('#prev').onclick = () => { PAGE--; load(); }; $('#next').onclick = () => { PAGE++; load(); };
+$('#playBtn').onclick = play;
+$('#wemBtn').onclick = () => exp([CUR], false); $('#wavBtn').onclick = () => exp([CUR], true);
+$('#addBtn').onclick = () => { if (!SEL.has(CUR)) toggleSel(CUR, $$('#list .it').find(d => d.title === CUR)); };
+$('#selWem').onclick = () => exp([...SEL], false); $('#selWav').onclick = () => exp([...SEL], true);
+$('#selSend').onclick = () => DT.send('toolkit', {kind: 'files', archive: 'main', names: archiveNames(), note: 'Audio picked in the Audio Browser'});
+$('#selList').onclick = () => DT.exportList({kind: 'files', archive: 'main', names: [...SEL], note: 'Audio picked in the Audio Browser'}, 'audio');
+$('#selClear').onclick = () => { SEL.clear(); updSel(); load(); };
+$('#vgmDl') && ($('#vgmDl').onclick = () => openVgm());
+function openVgm() {
+  $('#vgmUrl').textContent = ST.vgm_url.replace('https://', ''); $('#vgmDir').textContent = ST.vgm_dir;
+  $('#vgmJob').textContent = ''; $('#vgmGet').disabled = false; $('#vgmModal').classList.add('open');
+}
+$('#vgmCancel').onclick = () => $('#vgmModal').classList.remove('open');
+$('#vgmGet').onclick = async () => {
+  $('#vgmGet').disabled = true;
+  try {
+    await api('/api/audio/get_vgmstream', {});
+    const tick = async () => {
+      const j = await api('/api/job');
+      if (j.running) { $('#vgmJob').textContent = j.message + '…'; setTimeout(tick, 400); return; }
+      if (j.error) { $('#vgmJob').innerHTML = `<span class="pill bad">error</span> ${esc(j.error)}<br>You can also download <span class="mono">${esc(ST.vgm_url.split('/').pop())}</span> yourself from ${esc(ST.vgm_page)}, unzip it and pick vgmstream-cli.exe on the right.`; $('#vgmGet').disabled = false; return; }
+      $('#vgmModal').classList.remove('open'); await status(); DT.toast('vgmstream installed - playing'); play();
+    };
+    tick();
+  } catch (e) { $('#vgmJob').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); $('#vgmGet').disabled = false; }
+};
+$('#vgmSave').onclick = async () => { try { await api('/api/settings', {vgmstream: $('#vgmPath').value}); await status(); DT.toast('vgmstream saved'); } catch (e) { $('#vgmMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); } };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const items = $$('#list .it'), i = items.findIndex(d => d.classList.contains('on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) { n.click(); n.scrollIntoView({block: 'nearest'}); } }
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); play(); }
+});
+
+DT.handlers.actions = m => {
+  const a = [];
+  if (m.kind === 'files') a.push(['Show these sounds', () => { ONLY = {names: m.names || [], label: 'list from ' + DT.title(m.from)}; PAGE = 0; load(); DT.drawer.classList.remove('open'); }, true]);
+  if (m.kind === 'search') a.push(['Search', () => { $('#q').value = m.query; ONLY = null; PAGE = 0; load(); DT.drawer.classList.remove('open'); }, true]);
+  return a;
+};
+
+(async () => {
+  await DT.mount('audio', $('header'));
+  for (let i = 0; i < 300; i++) { try { await status(); } catch (e) { } if (ST && (ST.loaded || ST.error)) break; await new Promise(r => setTimeout(r, 1000)); }
+  load();
+})();
+</script>
+</body>
+</html>

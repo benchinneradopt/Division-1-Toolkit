@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map Reader - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.layout{grid-template-columns:380px 1fr 420px}
+#worldBox{padding:10px 12px;display:grid;gap:8px}
+#mini{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:8px;cursor:crosshair;background:#0b0d10}
+#miniMsg{font-size:12px;color:var(--dim)}
+#ov{position:fixed;inset:0;z-index:55;background:rgba(6,7,9,.78);display:none;padding:22px}
+#ov.open{display:flex;gap:14px}
+#ov .mapbox{flex:1;position:relative;border:1px solid #3a414a;border-radius:10px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#big{width:100%;height:100%;display:block;cursor:crosshair}
+#ov .card{width:330px;background:#15181c;border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#ov .card h2{font-size:18px;margin:0}
+#ov .hint{position:absolute;left:12px;top:10px;font-size:12px;color:#cfd6dd;background:rgba(14,16,19,.75);padding:4px 9px;border-radius:6px}
+#ov .note{position:absolute;right:12px;top:10px;font-size:12px;color:#f2b46b;background:rgba(14,16,19,.8);padding:4px 9px;border-radius:6px;max-width:50%}
+#ovClose{position:absolute;right:12px;bottom:12px}
+#special{display:flex;gap:6px;flex-wrap:wrap}
+#special button.on{outline:2px solid var(--accent)}
+#legend{font-size:11px;color:var(--dim)}
+#exts{display:flex;gap:4px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line)}
+#exts span{background:#22262b;border:1px solid var(--line);border-radius:12px;padding:1px 9px;font-size:12px;cursor:pointer;color:var(--dim)}
+#exts span.on{background:#3a2a17;color:var(--accent);border-color:#6b4a22}
+#mid{display:flex;flex-direction:column;overflow:hidden}
+#midTop{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#midTop input{flex:1;min-width:160px}
+.it .sz{float:right;color:var(--dim);font-size:11px}
+#detail .sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+.ref{font-size:12px;padding:2px 0;display:flex;gap:6px;align-items:baseline}
+.ref .p{flex:1;word-break:break-all;color:#c9d1d9}
+.ref .x{flex:none;font-size:10px}
+.keys{display:flex;flex-wrap:wrap;gap:4px}.keys span{background:#1f2328;border:1px solid var(--line);border-radius:4px;padding:0 5px;font:11px var(--mono);color:#c9d1d9}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>MAP READER</span></h1><span class="status" id="status">starting…</span></header>
+<div class="layout">
+  <div class="pane">
+    <div id="worldBox">
+      <select id="world"></select>
+      <div id="legend"></div>
+      <canvas id="mini"></canvas>
+      <div class="row" style="justify-content:space-between"><span id="miniMsg"></span><label class="muted" style="font-size:12px"><input type="checkbox" id="popOv" checked> open the big map on click</label></div>
+      <div><div class="muted" style="font-size:12px;margin-bottom:4px">Special tiles</div><div id="special"></div></div>
+      <div class="row"><input type="search" id="wq" placeholder="Find in every tile (e.g. bu1018, .mbuilding)" style="flex:1"><button class="btn sec" id="wBtn">Find</button></div>
+      <div id="wRes" class="muted" style="font-size:12px"></div>
+      <h3>Not shipped</h3>
+      <div class="muted" style="font-size:12px">The main archive index also lists map files stored in packages 3000+, which are not in the install. <a href="#" id="unBtn" style="color:var(--accent)">Show what they are</a></div>
+      <div id="unRes" style="font-size:12px"></div>
+    </div>
+  </div>
+  <div class="pane" id="mid">
+    <div id="midTop"><b id="tileName">No tile selected</b><span class="muted" id="tileMeta"></span></div>
+    <div id="exts"></div>
+    <div class="row" style="padding:8px 12px;border-bottom:1px solid var(--line)">
+      <input type="search" id="fq" placeholder="Filter file names" style="flex:1">
+      <button class="btn sec" id="refsBtn" disabled title="Scan every file in this tile for linked files">Linked files</button>
+      <button class="btn sec" id="selBtn" disabled>Selection (0)</button>
+    </div>
+    <div class="list" id="files" style="flex:1;overflow:auto"></div>
+    <div id="more" class="muted" style="padding:6px 12px;font-size:12px"></div>
+  </div>
+  <div class="pane" id="detail"><div class="empty">Pick a tile on the grid, then a file.</div></div>
+</div>
+<div id="ov"><div class="mapbox"><canvas id="big"></canvas><div class="hint">Scroll to zoom · drag to move · click a square to pick that tile · Esc to close</div><div class="note" id="ovNote" style="display:none"></div><button class="btn sec" id="ovClose">Close map</button></div>
+  <div class="card" id="ovCard"></div></div>
+<script src="/static/common.js"></script>
+<script src="/static/mapview.js"></script>
+<script>
+let ST = null, W = null, T = null, EXT = '', CURF = null;
+const SEL = new Set();
+const enc = o => new URLSearchParams(o);
+
+async function status() {
+  ST = await api('/api/status');
+  $('#status').textContent = ST.loaded ? `v${ST.version} · ${ST.worlds.length} worlds · ${ST.worlds.reduce((s, w) => s + w.tiles.length, 0)} tile archives` : (ST.error || 'not loaded');
+  if (ST.loaded && !$('#world').options.length) {
+    ST.worlds.forEach(w => $('#world').add(new Option(`${w.title} - ${w.tiles.length} tiles`, w.id)));
+    pickWorld(ST.worlds.find(w => w.id === 'nyc_manhattan') ? 'nyc_manhattan' : ST.worlds[0].id);
+  }
+}
+
+let MINI = null, BIG = null, HITS = null;
+async function pickWorld(id, hits) {
+  W = ST.worlds.find(w => w.id === id); $('#world').value = id; HITS = hits || null;
+  const sp = W.tiles.filter(t => t.special);
+  for (const v of [MINI, BIG]) { v.setTiles(W.tiles); v.hits = HITS; v.hitMax = HITS ? Math.max(1, ...Object.values(HITS).map(x => x.count || 0)) : 1; }
+  $('#special').innerHTML = sp.map(t => `<button class="btn sec${T === t.id ? ' on' : ''}" data-t="${t.id}" title="${fmtBytes(t.bytes)}">${t.id === 'global' ? 'global (whole map)' : esc(t.id)}${hits ? ' · ' + ((hits[t.id] || {}).count || 0) : ''}</button>`).join('');
+  $$('#special button').forEach(b => b.onclick = () => openTile(b.dataset.t, true));
+  $('#legend').innerHTML = hits ? `Highlighted = tiles with matches for “${esc($('#wq').value)}” · <a href="#" id="clrHits" style="color:var(--accent)">clear</a>` :
+    `The game's own map · each square is a ${W.tile_size || 600} m streaming tile · click one`;
+  if (hits) $('#clrHits').onclick = e => { e.preventDefault(); $('#wRes').textContent = ''; pickWorld(W.id); };
+  if (MINI.world !== id) {
+    MINI.world = BIG.world = id; MINI.render = BIG.render = null; MINI.points = BIG.points = []; MINI.sel = BIG.sel = null;
+    MINI.fitTiles(); $('#miniMsg').textContent = '';
+    try {
+      const r = await loadMapMesh(id, m => $('#miniMsg').textContent = m);
+      if (W.id !== id) return;
+      MINI.render = BIG.render = r; $('#miniMsg').textContent = r.note || ''; MINI.fitTiles();
+    } catch (e) { $('#miniMsg').textContent = 'Map: ' + e.message; MINI.draw(); }
+  } else { MINI.draw(); if ($('#ov').classList.contains('open')) BIG.draw(); }
+}
+
+async function showOverlay(t, markers, label) {
+  $('#ov').classList.add('open');
+  BIG.sel = t && !t.special ? t : null; BIG.markers = markers || [];
+  if (markers && markers.length) { const xs = markers.map(m => m[0]), zs = markers.map(m => m[1]); const pad = 250;
+    BIG.fit(Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad, 1); }
+  else if (BIG.sel) BIG.focusTile(BIG.sel, 2.2); else BIG.fitTiles(0.6);
+  $('#ovNote').style.display = BIG.render && BIG.render.note ? '' : 'none'; $('#ovNote').textContent = BIG.render && BIG.render.note || '';
+  ovCard(t, label);
+  BIG.points = [];
+  if (t) {
+    try { const r = await api('/api/map/tile_points?' + enc({world: W.id, tile: t.id})); if (T === t.id) { BIG.points = r.points; MINI.points = r.points; BIG.draw(); MINI.draw(); ovCard(t, label, r.count); } }
+    catch (e) { }
+  }
+  BIG.draw();
+}
+function ovCard(t, label, npts) {
+  const c = $('#ovCard');
+  if (!t) { c.innerHTML = `<h2>${esc(W.title)}</h2><p class="muted">Click a tile on the map.</p>`; return; }
+  const x0 = t.x * MAP_TILE, z0 = t.z * MAP_TILE;
+  c.innerHTML = `<div class="muted" style="font-size:12px">${esc(W.title)}</div><h2>${t.special ? esc(t.id) : `Tile ${t.x}, ${t.z}`}</h2>
+    ${label ? `<div class="pill warn" style="align-self:flex-start">${esc(label)}</div>` : ''}
+    <div class="kv"><b>Folder</b><span class="mono">${esc(t.id)}</span>
+    ${t.special ? '' : `<b>Area</b><span>X ${x0} to ${x0 + MAP_TILE} m<br>Z ${z0} to ${z0 + MAP_TILE} m</span>`}
+    <b>Data</b><span>${fmtBytes(t.bytes)}</span>${npts !== undefined ? `<b>Objects</b><span>${fmt(npts)} placed objects shown as dots</span>` : ''}</div>
+    ${t.special ? `<p class="muted" style="font-size:12px;margin:0">${t.id === 'global' ? 'Data streamed for the whole map, not one area. Dots show a sample of where its objects are.' : 'A special tile outside the normal grid.'}</p>` : ''}
+    <button class="btn" id="ovBrowse">Browse this tile's files</button>
+    <button class="btn sec" id="ovLinked">Linked files (textures, models…)</button>`;
+  $('#ovBrowse').onclick = () => $('#ov').classList.remove('open');
+  $('#ovLinked').onclick = () => { $('#ov').classList.remove('open'); $('#refsBtn').click(); };
+}
+
+async function openTile(id, pop) {
+  T = id; EXT = ''; SEL.clear(); updSel(); $('#fq').value = '';
+  const tile = W.tiles.find(t => t.id === id);
+  MINI.sel = tile && !tile.special ? tile : null; MINI.points = []; MINI.draw();
+  if (pop && $('#popOv').checked) showOverlay(tile);
+  else api('/api/map/tile_points?' + enc({world: W.id, tile: id})).then(r => { if (T === id) { MINI.points = r.points; MINI.draw(); } }).catch(() => {});
+  $$('#special button').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+  $('#tileName').textContent = `${W.id} / ${id}`; $('#tileMeta').textContent = 'loading…';
+  $('#refsBtn').disabled = false;
+  try {
+    const i = await api('/api/map/tile?' + enc({world: W.id, tile: id}));
+    const last = i.history[i.history.length - 1];
+    $('#tileMeta').textContent = `${fmt(i.files)} files · ${i.history.length} patch${i.history.length === 1 ? '' : 'es'}` + (last ? ` · ${fmtBytes(last.bytes)}` : '');
+    $('#exts').innerHTML = `<span class="on" data-e="">all ${fmt(i.files)}</span>` + i.by_ext.map(r => `<span data-e="${esc(r.ext)}" title="${fmtBytes(r.bytes)}">.${esc(r.ext)} ${fmt(r.count)}</span>`).join('');
+    $$('#exts span').forEach(s => s.onclick = () => { EXT = s.dataset.e; $$('#exts span').forEach(x => x.classList.toggle('on', x === s)); files(); });
+    tileSummary(i);
+    files();
+  } catch (e) { $('#tileMeta').textContent = e.message; }
+}
+
+function tileSummary(i) {
+  $('#detail').innerHTML = `<div class="sec"><h2>${esc(i.world)} / ${esc(i.tile)}</h2>
+    <div class="kv"><b>Files</b><span>${fmt(i.files)}</span><b>Packages</b><span>${Object.entries(i.packages).map(([k, v]) => esc(k) + ' (' + fmtBytes(v) + ')').join('<br>')}</span></div></div>
+    <div class="sec"><h3 style="margin-top:0">Top folders</h3><table>${i.folders.map(([f, c]) => `<tr><td class="mono">${esc(f)}</td><td class="n">${fmt(c)}</td></tr>`).join('')}</table></div>
+    <div class="sec"><h3 style="margin-top:0">Patch history (sdf.sdfver)</h3><table><tr><th>Patch</th><th class="n">Files</th><th class="n">Size</th></tr>${i.history.map(h => `<tr><td>${h.patch}</td><td class="n">${fmt(h.files)}</td><td class="n">${fmtBytes(h.bytes)}</td></tr>`).join('')}</table></div>
+    <div class="sec acts" style="display:grid;gap:6px">
+      <button class="btn sec" id="exTile">Extract whole tile</button>
+      <button class="btn sec" id="sendTile">Send whole tile list to Toolkit</button>
+      <div id="job" class="muted" style="font-size:12px"></div></div>`;
+  $('#exTile').onclick = () => job(api('/api/map/extract', {world: W.id, tile: T}));
+  $('#sendTile').onclick = async () => { const r = await api('/api/map/files?' + enc({world: W.id, tile: T, limit: 2000})); let names = r.items.map(x => x.name);
+    if (r.total > names.length) { for (let o = 2000; o < r.total; o += 2000) { const p = await api('/api/map/files?' + enc({world: W.id, tile: T, limit: 2000, offset: o})); names = names.concat(p.items.map(x => x.name)); } }
+    DT.send('toolkit', {kind: 'files', archive: `streaming:${W.id}/${T}`, names, note: `All files in map tile ${W.id}/${T}`}); };
+}
+
+async function files() {
+  const r = await api('/api/map/files?' + enc({world: W.id, tile: T, ext: EXT, q: $('#fq').value, limit: 1500}));
+  const L = $('#files'); L.innerHTML = '';
+  r.items.forEach(f => {
+    const d = document.createElement('div'); d.className = 'it' + (SEL.has(f.name) ? ' chk' : '') + (CURF === f.name ? ' on' : ''); d.title = f.name;
+    d.innerHTML = `<span class="sz">${fmtBytes(f.size)}</span>${esc(f.name.replace(/^rogue\//, ''))}`;
+    d.onclick = ev => { if (ev.ctrlKey || ev.metaKey) { SEL.has(f.name) ? SEL.delete(f.name) : SEL.add(f.name); d.classList.toggle('chk'); updSel(); } else openFile(f.name, d); };
+    L.append(d);
+  });
+  $('#more').textContent = r.total > r.items.length ? `Showing ${fmt(r.items.length)} of ${fmt(r.total)} - filter to narrow down.` : `${fmt(r.total)} files`;
+}
+
+function updSel() { $('#selBtn').textContent = `Selection (${SEL.size})`; $('#selBtn').disabled = !SEL.size; }
+$('#selBtn').onclick = ev => DT.menu(ev, [
+  ['Extract selected', () => job(api('/api/map/extract', {world: W.id, tile: T, names: [...SEL]}))],
+  ['Send selected to Toolkit', () => DT.send('toolkit', {kind: 'files', archive: `streaming:${W.id}/${T}`, names: [...SEL], note: `Picked in map tile ${W.id}/${T}`})],
+  ['Export list file…', () => DT.exportList({kind: 'files', archive: `streaming:${W.id}/${T}`, names: [...SEL]}, `${W.id}-${T}`)],
+  ['Clear selection', () => { SEL.clear(); updSel(); files(); }]]);
+
+function refRow(r) {
+  const tex = r.ext === 'dds';
+  return `<div class="ref"><span class="p mono" title="${esc(r.path)}">${esc(r.path)}</span>${r.in_main ? '<span class="x pill ok">in main</span>' : '<span class="x pill">not in main</span>'}${tex && r.in_main ? `<button class="dt-small x" data-tex="${esc(r.key || r.path)}">view</button>` : ''}</div>`;
+}
+function wireTex(root) { $$('[data-tex]', root).forEach(b => b.onclick = () => DT.send('textures', {kind: 'open', name: b.dataset.tex})); }
+
+async function openFile(name, el) {
+  CURF = name; $$('#files .it').forEach(d => d.classList.toggle('on', d === el));
+  $('#detail').innerHTML = '<div class="empty">Reading…</div>';
+  try {
+    const i = await api('/api/map/file?' + enc({world: W.id, tile: T, name}));
+    const tex = i.references.filter(r => r.ext === 'dds' && r.in_main).map(r => r.key);
+    $('#detail').innerHTML = `<div class="sec"><h2 style="word-break:break-all;font-size:14px">${esc(name)}</h2>
+      <div class="kv"><b>Size</b><span>${fmtBytes(i.size)}${i.compressed ? ' (' + fmtBytes(i.compressed) + ' compressed)' : ''}</span><b>Format</b><span>${i.kind === 'BVM' ? 'BVM (Snowdrop binary values)' : 'binary, magic ' + esc(i.magic)}</span>
+      ${i.kind === 'BVM' ? `<b>Strings</b><span>${fmt((i.strings || []).length)}</span><b>Value data</b><span>${fmtBytes(i.values_bytes || 0)}</span>` : ''}</div>
+      ${i.error ? `<p class="muted">${esc(i.error)}</p>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn sec" id="exOne">Extract</button><button class="btn sec" id="sendOne">Send to Toolkit</button>${i.positions && i.positions.length ? `<button class="btn sec" id="onMap">Show on map (${i.positions.length})</button>` : ''}${tex.length ? `<button class="btn sec" id="texAll">Textures (${tex.length}) → Texture Viewer</button>` : ''}</div><div id="job" class="muted" style="font-size:12px"></div></div>
+      <div class="sec"><h3 style="margin-top:0">Linked files (${i.references.length})</h3>${i.references.length ? i.references.map(refRow).join('') : '<span class="muted">none found</span>'}</div>
+      ${i.keys && i.keys.length ? `<div class="sec"><h3 style="margin-top:0">Field names</h3><div class="keys">${i.keys.map(k => `<span>${esc(k)}</span>`).join('')}</div></div>` : ''}
+      ${i.strings && i.strings.length ? `<div class="sec"><h3 style="margin-top:0">String table</h3><pre>${esc(i.strings.join('\n'))}</pre></div>` : ''}
+      <div class="sec"><h3 style="margin-top:0">${i.values_hex ? 'Value data (first 512 bytes, not decoded yet)' : 'First 512 bytes'}</h3><pre>${esc(i.values_hex || i.hex)}</pre></div>`;
+    wireTex($('#detail'));
+    $('#exOne').onclick = () => job(api('/api/map/extract', {world: W.id, tile: T, names: [name]}));
+    $('#sendOne').onclick = () => DT.send('toolkit', {kind: 'files', archive: `streaming:${W.id}/${T}`, names: [name]});
+    if ($('#onMap')) $('#onMap').onclick = () => showOverlay(W.tiles.find(t => t.id === T), i.positions, name.split('/').pop());
+    if ($('#texAll')) $('#texAll').onclick = () => DT.send('textures', {kind: 'files', names: tex, note: `Textures linked from ${name.split('/').pop()}`});
+  } catch (e) { $('#detail').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+$('#refsBtn').onclick = async () => {
+  $('#detail').innerHTML = '<div class="empty">Scanning every file in this tile for linked files… (a few seconds)</div>';
+  try {
+    const r = await api('/api/map/tile_refs', {world: W.id, tile: T});
+    const groups = Object.entries(r.groups).sort((a, b) => b[1].length - a[1].length);
+    const tex = (r.groups.dds || []).filter(x => x.in_main).map(x => x.path);
+    $('#detail').innerHTML = `<div class="sec"><h2>Files linked from ${esc(T)}</h2><p class="muted" style="margin:0">${fmt(r.total)} different files are referenced by this tile's map data.</p>
+      <div class="row" style="margin-top:8px">${tex.length ? `<button class="btn" id="texSend">Send ${fmt(tex.length)} textures to Texture Viewer</button>` : ''}<button class="btn sec" id="allSend">Send all (main archive) to Toolkit</button></div></div>` +
+      groups.map(([ext, list]) => `<div class="sec"><h3 style="margin-top:0">.${esc(ext)} (${list.length})</h3>${list.slice(0, 60).map(x => refRow(Object.assign({ext, key: x.path}, x))).join('')}${list.length > 60 ? `<div class="muted">… ${list.length - 60} more (send the list to see them all)</div>` : ''}</div>`).join('');
+    wireTex($('#detail'));
+    if ($('#texSend')) $('#texSend').onclick = () => DT.send('textures', {kind: 'files', names: tex, note: `Textures used by map tile ${W.id}/${T}`});
+    $('#allSend').onclick = () => DT.send('toolkit', {kind: 'files', archive: 'main', names: groups.flatMap(([, l]) => l.filter(x => x.in_main).map(x => x.path)), note: `Files used by map tile ${W.id}/${T}`});
+  } catch (e) { $('#detail').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+};
+
+function job(p) {
+  p.then(() => {
+    const tick = async () => { const j = await api('/api/job'); const el = $('#job'); if (!el) return;
+      if (j.running) { el.textContent = j.message + '…'; setTimeout(tick, 600); }
+      else if (j.error) el.innerHTML = '<span class="pill bad">error</span> ' + esc(j.error);
+      else if (j.result && j.result.extracted !== undefined) el.innerHTML = `<span class="pill ok">done</span> ${fmt(j.result.extracted)} files → <span class="mono">${esc(j.result.out)}</span>` + (j.result.failed_count ? ` · <span class="pill bad">${j.result.failed_count} failed</span>` : ''); };
+    tick();
+  }).catch(e => { const el = $('#job'); if (el) el.innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); });
+}
+
+MINI = new MapView($('#mini'), {onPick: t => { if (t) openTile(t.id, true); }});
+BIG = new MapView($('#big'), {onPick: t => { if (t) { openTile(t.id, false); BIG.sel = t; BIG.markers = []; BIG.points = []; BIG.draw(); ovCard(t); api('/api/map/tile_points?' + enc({world: W.id, tile: t.id})).then(r => { if (T === t.id) { BIG.points = MINI.points = r.points; BIG.draw(); MINI.draw(); ovCard(t, null, r.count); } }).catch(() => {}); } }});
+$('#ovClose').onclick = () => $('#ov').classList.remove('open');
+$('#ov').onclick = e => { if (e.target.id === 'ov') $('#ov').classList.remove('open'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#ov').classList.remove('open'); });
+$('#world').onchange = e => { T = null; pickWorld(e.target.value); };
+let t; $('#fq').oninput = () => { clearTimeout(t); t = setTimeout(files, 250); };
+$('#wBtn').onclick = $('#wq').onkeydown = async e => {
+  if (e.type === 'keydown' && e.key !== 'Enter') return;
+  $('#wRes').textContent = 'Searching…';
+  try {
+    await api('/api/map/search', {world: W.id, q: $('#wq').value});
+    const tick = async () => { const j = await api('/api/job'); if (j.running) { $('#wRes').textContent = j.message + '…'; setTimeout(tick, 400); return; }
+      if (j.error) { $('#wRes').innerHTML = '<span class="pill bad">error</span> ' + esc(j.error); return; }
+      $('#wRes').textContent = `${fmt(j.result.total)} matching files in ${Object.values(j.result.tiles).filter(x => x.count).length} tiles.`;
+      pickWorld(W.id, j.result.tiles); };
+    tick();
+  } catch (x) { $('#wRes').innerHTML = '<span class="pill bad">error</span> ' + esc(x.message); }
+};
+$('#unBtn').onclick = async e => {
+  e.preventDefault(); $('#unRes').textContent = 'Counting… (reads the main archive index once)';
+  try { const r = await api('/api/map/unshipped'); $('#unRes').innerHTML = `<p>${fmt(r.total)} entries. Biggest folders:</p><table>${r.folders.map(([f, c]) => `<tr><td class="mono">${esc(f)}</td><td class="n">${fmt(c)}</td></tr>`).join('')}</table>`; }
+  catch (x) { $('#unRes').textContent = x.message; }
+};
+
+DT.handlers.actions = m => {
+  const a = [];
+  if (m.kind === 'search') a.push(['Find in every tile', () => { $('#wq').value = m.query; $('#wBtn').click(); DT.drawer.classList.remove('open'); }, true]);
+  return a;
+};
+
+(async () => {
+  await DT.mount('maps', $('header'));
+  for (let i = 0; i < 300; i++) { try { await status(); } catch (e) { } if (ST && (ST.loaded || ST.error)) break; await new Promise(r => setTimeout(r, 1000)); }
+})();
+</script>
+</body>
+</html>

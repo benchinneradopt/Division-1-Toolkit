@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texture Viewer - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.layout{grid-template-columns:360px 1fr 330px}
+#filters{padding:10px 12px;display:grid;gap:6px}
+#cats{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px 0}
+#cats span{background:#1d2126;border:1px solid var(--line);border-radius:12px;padding:2px 9px;font-size:12px;cursor:pointer;color:var(--dim);white-space:nowrap}
+#cats span b{font-weight:500;color:#6f7984;margin-left:4px;font-size:11px}
+#cats span:hover{color:var(--text)}
+#cats span.on{background:#3a2a17;color:var(--accent);border-color:#6b4a22}
+#filters .row select{flex:1}
+#listInfo{padding:6px 12px;font-size:12px;color:var(--dim);display:flex;gap:8px;align-items:center}
+#listInfo a{color:var(--accent);cursor:pointer}
+.it .fmt{float:right;color:var(--dim);font-size:11px}
+.it .low{color:#f2b46b}
+#view{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#tools{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#tools .grp{display:flex;gap:2px}
+#tools .grp button{background:#22262b;border:1px solid var(--line);color:var(--dim);padding:4px 9px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+#tools .grp button:first-child{border-radius:5px 0 0 5px}#tools .grp button:last-child{border-radius:0 5px 5px 0}
+#tools .grp button.on{background:#3a2a17;color:var(--accent);border-color:#6b4a22}
+#stage{flex:1;overflow:auto;position:relative;display:flex;align-items:flex-start;justify-content:flex-start}
+#stage.checker{background:repeating-conic-gradient(#202328 0 25%,#16181c 0 50%) 0 0/20px 20px}
+#stage.black{background:#000}#stage.white{background:#e8e8e8}
+#cv{image-rendering:pixelated;margin:auto;display:block;transform-origin:0 0}
+#canvasWrap{margin:auto;padding:16px}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);text-align:center;padding:40px;pointer-events:none}
+#grid{display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:min-content;align-content:start;gap:10px;padding:12px;overflow:auto;flex:1}
+#grid .th{background:#1a1d21;border:1px solid var(--line);border-radius:6px;padding:6px;cursor:pointer;font-size:11px;color:var(--dim);overflow:hidden}
+#grid .th:hover{border-color:var(--accent)}
+#grid .th canvas,#grid .th .ph{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:repeating-conic-gradient(#202328 0 25%,#16181c 0 50%) 0 0/14px 14px;margin-bottom:4px}
+#grid .th .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:6px}
+#grid .th.chk{border-color:#f28c28;background:#2a2419}
+#grid .th div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side .sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+#side .acts{display:grid;gap:6px}
+#sib div{font-size:12px;cursor:pointer;padding:2px 0;color:#c9d1d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sib div:hover{color:var(--accent)}
+#pixel{font:11px var(--mono);color:var(--dim);margin-left:auto}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>TEXTURE VIEWER</span></h1><span class="status" id="status">starting…</span></header>
+<div class="layout">
+  <div class="pane" style="display:flex;flex-direction:column;overflow:hidden">
+    <div id="cats"></div>
+    <div id="filters">
+      <select id="sub" style="display:none"></select>
+      <input type="search" id="q" placeholder="Search names (e.g. bu1018, m4, ui_sv, _d.dds)">
+      <div class="row"><select id="kind"><option value="">All kinds</option></select>
+        <select id="fmt"><option value="">All formats</option><option>BC1</option><option>BC3</option><option>BC7</option><option>BC4</option><option>BC2</option></select></div>
+    </div>
+    <div id="listInfo"></div>
+    <div class="list" id="list" style="flex:1;overflow:auto"></div>
+    <div class="row" style="padding:8px 12px;border-top:1px solid var(--line);justify-content:space-between">
+      <button class="btn sec" id="prev">◀</button><span class="muted" id="page"></span><button class="btn sec" id="next">▶</button>
+    </div>
+  </div>
+  <div class="pane" id="view">
+    <div id="tools">
+      <div class="grp" id="modeGrp"><button data-m="view" class="on">Viewer</button><button data-m="grid">Grid</button></div>
+      <div class="grp" id="zoomGrp"><button data-z="fit" class="on">Fit</button><button data-z="1">1:1</button><button data-z="2">2×</button><button data-z="4">4×</button></div>
+      <div class="grp" id="chGrp"><button data-c="rgba" class="on">RGBA</button><button data-c="rgb">RGB</button><button data-c="r">R</button><button data-c="g">G</button><button data-c="b">B</button><button data-c="a">A</button></div>
+      <div class="grp" id="bgGrp"><button data-b="checker" class="on">▦</button><button data-b="black">■</button><button data-b="white">□</button></div>
+      <select id="mip" title="Mip level"></select>
+      <span id="pixel"></span>
+    </div>
+    <div id="stage" class="checker"><div id="canvasWrap"><canvas id="cv" width="1" height="1"></canvas></div><div id="msg">Pick a texture on the left.</div></div>
+    <div id="grid"></div>
+  </div>
+  <div class="pane" id="side">
+    <div class="sec"><h2 id="tName" style="word-break:break-all;font-size:14px">No texture selected</h2><div id="tInfo" class="kv"></div><div id="tNote" class="muted" style="margin-top:6px;font-size:12px"></div></div>
+    <div class="sec acts">
+      <button class="btn" id="saveDds" disabled>Export .dds</button>
+      <button class="btn sec" id="savePng" disabled>Save as .png (current view)</button>
+      <button class="btn sec" id="addSel" disabled>Add to selection</button>
+      <div id="job" class="muted" style="font-size:12px"></div>
+    </div>
+    <div class="sec">
+      <h3 style="margin-top:0">Selection <span id="selCount" class="pill">0</span></h3>
+      <p class="muted" style="font-size:12px;margin:0 0 8px">Ctrl+click textures in the list or grid to collect them.</p>
+      <div class="acts">
+        <button class="btn sec" id="selExport" disabled>Export selected .dds</button>
+        <button class="btn sec" id="selSend" disabled>Send to Toolkit</button>
+        <button class="btn sec" id="selList" disabled>Export list file…</button>
+        <button class="btn sec" id="selShow" disabled>Show only selected</button>
+        <button class="btn sec" id="selClear" disabled>Clear</button>
+      </div>
+    </div>
+    <div class="sec"><h3 style="margin-top:0">Same material</h3><div id="sib" class="muted" style="font-size:12px">-</div></div>
+  </div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/dds.js"></script>
+<script>
+let CAT = '', SUB = '', ST = null, PAGE = 0, LIMIT = 200, CUR = null, PIX = null, INFO = null, ZOOM = 'fit', CH = 'rgba', MODE = 'view', ONLY = null, ITEMS = [];
+const SEL = new Set();
+
+async function status() {
+  ST = await api('/api/status');
+  $('#status').textContent = ST.loaded ? `v${ST.version} · ${fmt(ST.total)} textures (${fmt(ST.packed)} packed, ${fmt(ST.loose)} loose)` : (ST.error || 'not loaded');
+  if (ST.loaded && $('#kind').options.length === 1) ST.kinds.forEach(([k, l]) => $('#kind').append(new Option(l, k)));
+  if (ST.loaded) drawCats();
+}
+
+function drawCats() {
+  $('#cats').innerHTML = `<span data-c="" class="${CAT ? '' : 'on'}">All<b>${fmt(ST.total)}</b></span>` +
+    ST.categories.map(([c, l, n]) => `<span data-c="${c}" class="${CAT === c ? 'on' : ''}" title="${esc(l)}">${esc(l.split(' (')[0])}<b>${fmt(n)}</b></span>`).join('');
+  $$('#cats span').forEach(x => x.onclick = async () => {
+    CAT = x.dataset.c; SUB = ''; PAGE = 0; ONLY = null; drawCats();
+    const sel = $('#sub'); sel.innerHTML = '';
+    if (CAT) {
+      const subs = await api('/api/tex/subgroups?cat=' + CAT);
+      if (subs.length > 1) { sel.add(new Option('All groups', '')); subs.forEach(([k, n]) => sel.add(new Option(`${k} (${fmt(n)})`, k))); }
+    }
+    sel.style.display = sel.options.length ? '' : 'none';
+    load();
+  });
+}
+
+async function load() {
+  if (!ST || !ST.loaded) return;
+  const params = {q: $('#q').value, kind: $('#kind').value, fmt: $('#fmt').value, cat: CAT, sub: SUB, offset: PAGE * LIMIT, limit: LIMIT};
+  let r;
+  if (ONLY) r = await api('/api/tex/list', Object.assign({names: ONLY.names}, params));
+  else r = await api('/api/tex/list?' + new URLSearchParams(params));
+  ITEMS = r.items;
+  $('#listInfo').innerHTML = `${fmt(r.total)} textures` + (ONLY ? ` in “${esc(ONLY.label)}” <a id="allBtn">show all</a>` : '') + (r.missing ? ` <span class="pill warn">${r.missing} not found</span>` : '');
+  if (ONLY) $('#allBtn').onclick = () => { ONLY = null; PAGE = 0; load(); };
+  const pages = Math.max(1, Math.ceil(r.total / LIMIT));
+  $('#page').textContent = `page ${PAGE + 1} / ${pages}`;
+  $('#prev').disabled = PAGE === 0; $('#next').disabled = PAGE + 1 >= pages;
+  const L = $('#list'); L.innerHTML = '';
+  r.items.forEach(it => {
+    const d = document.createElement('div');
+    d.className = 'it' + (it.name === CUR ? ' on' : '') + (SEL.has(it.name) ? ' chk' : '');
+    const parts = it.name.split('/'), base = parts.pop(), folder = parts.slice(-2).join('/');
+    const short = `${esc(base)}<small>${esc(folder)}</small>`;
+    d.title = it.name;
+    d.innerHTML = `<span class="fmt${it.low ? ' low' : ''}">${it.f ? esc(it.f.replace('_UNORM', '').replace('_SRGB', ' sRGB')) + ' ' + it.w + '×' + it.h : 'dds'}${it.low ? ' · low-res' : ''}</span>${short}`;
+    d.onclick = ev => { if (ev.ctrlKey || ev.metaKey) toggleSel(it.name, d); else open(it.name); };
+    d.oncontextmenu = ev => DT.menu(ev, [['Open', () => open(it.name)], [SEL.has(it.name) ? 'Remove from selection' : 'Add to selection', () => toggleSel(it.name, d)], ['Send to Toolkit', () => DT.send('toolkit', {kind: 'files', archive: 'main', names: [it.name], note: 'Texture from the Texture Viewer'})]]);
+    L.append(d);
+  });
+  if (MODE === 'grid') grid();
+}
+
+function toggleSel(n, el) {
+  SEL.has(n) ? SEL.delete(n) : SEL.add(n);
+  if (el) el.classList.toggle('chk');
+  updSel();
+}
+function updSel() {
+  $('#selCount').textContent = SEL.size;
+  ['#selExport', '#selSend', '#selList', '#selShow', '#selClear'].forEach(s => $(s).disabled = !SEL.size);
+}
+
+async function fetchDds(name, max) {
+  const r = await fetch('/api/tex/data?' + new URLSearchParams({name, max: max || 0}));
+  if (!r.ok) { const e = await r.json().catch(() => ({error: r.statusText})); throw new Error(e.error); }
+  return {buf: await r.arrayBuffer(), full: [+r.headers.get('X-Tex-Width'), +r.headers.get('X-Tex-Height')], note: r.headers.get('X-Tex-Note')};
+}
+
+async function open(name, fullSize) {
+  CUR = name; setMode('view');
+  $$('#list .it').forEach(d => d.classList.toggle('on', d.title === name));
+  $('#tName').textContent = name; $('#tInfo').innerHTML = ''; $('#tNote').textContent = '';
+  ['#saveDds', '#savePng', '#addSel'].forEach(s => $(s).disabled = false);
+  $('#msg').textContent = 'Loading…'; $('#msg').style.display = 'flex';
+  api('/api/tex/info?name=' + encodeURIComponent(name)).then(i => {
+    if (CUR !== name) return;
+    const rows = [['Category', i.category + (i.group ? ' › ' + i.group : '')], ['Format', i.format], ['Size', i.width ? `${i.width} × ${i.height}` : '-'], ['Mips', i.mips], ['Stored as', i.stored],
+      ['DDS size', i.dds_bytes ? fmtBytes(i.dds_bytes) : '-']];
+    if (i.full_size && i.full_size[0] !== i.width) rows.push(['Full size', `${i.full_size[0]} × ${i.full_size[1]} (not shipped)`]);
+    if (i.chunks) rows.push(['Chunks', i.chunks.map(c => `${fmtBytes(c.bytes)} @ pkg ${c.package}${c.shipped ? '' : ' (missing)'}`).join('<br>')]);
+    $('#tInfo').innerHTML = rows.map(([k, v]) => `<b>${k}</b><span>${typeof v === 'string' && v.includes('<br>') ? v : esc(v ?? '-')}</span>`).join('');
+    $('#tNote').textContent = i.note || i.error || '';
+    $('#sib').innerHTML = i.siblings.length ? i.siblings.map(s => `<div title="${esc(s)}">${esc(s.split('/').pop())}</div>`).join('') : 'none';
+    $$('#sib div').forEach((d, k) => d.onclick = () => open(i.siblings[k]));
+  }).catch(e => { $('#tNote').textContent = e.message; });
+  try {
+    const {buf, full, note} = await fetchDds(name, fullSize ? 0 : 2048);
+    if (CUR !== name) return;
+    INFO = DDS.parse(buf); INFO.buf = buf; INFO.full = full;
+    const sel = $('#mip'); sel.innerHTML = '';
+    INFO.levels.forEach((l, k) => sel.add(new Option(`mip ${k}: ${l.width}×${l.height}`, k)));
+    if (!fullSize && full[0] > INFO.width) sel.add(new Option(`load full size ${full[0]}×${full[1]}…`, 'full'));
+    showMip(0);
+    if (note) $('#tNote').textContent = note;
+  } catch (e) {
+    if (CUR !== name) return;
+    INFO = null; PIX = null; $('#cv').width = $('#cv').height = 1;
+    $('#msg').innerHTML = `<div><b>No preview</b><br><span style="font-size:13px">${esc(e.message)}</span></div>`;
+    $('#savePng').disabled = true;
+  }
+}
+
+function showMip(k) {
+  $('#msg').textContent = 'Decoding…';
+  setTimeout(() => {
+    try {
+      const L = INFO.levels[k];
+      PIX = {w: L.width, h: L.height, data: DDS.decode(INFO.buf, INFO, k)};
+      draw(); $('#msg').style.display = 'none';
+    } catch (e) { $('#msg').innerHTML = `<div><b>No preview</b><br>${esc(e.message)}</div>`; $('#msg').style.display = 'flex'; }
+  }, 10);
+}
+
+function draw() {
+  if (!PIX) return;
+  const cv = $('#cv'); cv.width = PIX.w; cv.height = PIX.h;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(PIX.w, PIX.h), s = PIX.data, d = img.data;
+  for (let i = 0; i < s.length; i += 4) {
+    if (CH === 'rgba') { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; }
+    else if (CH === 'rgb') { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = 255; }
+    else { const v = s[i + {r: 0, g: 1, b: 2, a: 3}[CH]]; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0);
+  zoom();
+}
+
+function zoom() {
+  const cv = $('#cv'), st = $('#stage');
+  let z = ZOOM === 'fit' ? Math.min((st.clientWidth - 32) / cv.width, (st.clientHeight - 32) / cv.height, 8) : +ZOOM;
+  z = Math.max(z, 0.02);
+  cv.style.width = cv.width * z + 'px'; cv.style.height = cv.height * z + 'px';
+  cv.style.imageRendering = z >= 1 ? 'pixelated' : 'auto';
+}
+
+function setMode(m) {
+  MODE = m;
+  $$('#modeGrp button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#stage').style.display = m === 'view' ? 'flex' : 'none';
+  $('#grid').style.display = m === 'grid' ? 'grid' : 'none';
+  if (m === 'grid') grid();
+}
+
+let gridToken = 0;
+async function grid() {
+  const g = $('#grid'), token = ++gridToken; g.innerHTML = '';
+  const items = ITEMS.slice(0, 120);
+  items.forEach(it => {
+    const d = document.createElement('div'); d.className = 'th' + (SEL.has(it.name) ? ' chk' : ''); d.title = it.name;
+    d.innerHTML = `<div class="ph">…</div><div>${esc(it.name.split('/').pop())}</div>`;
+    d.onclick = ev => { if (ev.ctrlKey || ev.metaKey) { toggleSel(it.name); d.classList.toggle('chk'); } else open(it.name); };
+    g.append(d); it._el = d;
+  });
+  let i = 0;
+  const worker = async () => {
+    while (i < items.length && token === gridToken) {
+      const it = items[i++];
+      try {
+        const {buf} = await fetchDds(it.name, 160);
+        const info = DDS.parse(buf), L = info.levels[0], px = DDS.decode(buf, info, 0);
+        const c = document.createElement('canvas'); c.width = L.width; c.height = L.height;
+        c.getContext('2d').putImageData(new ImageData(px, L.width, L.height), 0, 0);
+        it._el.firstChild.replaceWith(c);
+      } catch (e) { it._el.firstChild.textContent = e.message.length > 60 ? 'no preview' : e.message; }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+
+$('#cv').onmousemove = ev => {
+  if (!PIX) return;
+  const r = ev.target.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / r.width * PIX.w), y = Math.floor((ev.clientY - r.top) / r.height * PIX.h);
+  if (x < 0 || y < 0 || x >= PIX.w || y >= PIX.h) return;
+  const o = (y * PIX.w + x) * 4, p = PIX.data;
+  $('#pixel').textContent = `${x},${y}  R${p[o]} G${p[o + 1]} B${p[o + 2]} A${p[o + 3]}`;
+};
+$$('#modeGrp button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+$$('#zoomGrp button').forEach(b => b.onclick = () => { ZOOM = b.dataset.z; $$('#zoomGrp button').forEach(x => x.classList.toggle('on', x === b)); zoom(); });
+$$('#chGrp button').forEach(b => b.onclick = () => { CH = b.dataset.c; $$('#chGrp button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+$$('#bgGrp button').forEach(b => b.onclick = () => { $('#stage').className = b.dataset.b; $$('#bgGrp button').forEach(x => x.classList.toggle('on', x === b)); });
+$('#mip').onchange = e => e.target.value === 'full' ? open(CUR, true) : showMip(+e.target.value);
+window.onresize = () => ZOOM === 'fit' && zoom();
+let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(() => { PAGE = 0; load(); }, 250); };
+$('#kind').onchange = $('#fmt').onchange = () => { PAGE = 0; load(); };
+$('#sub').onchange = e => { SUB = e.target.value; PAGE = 0; load(); };
+$('#prev').onclick = () => { PAGE--; load(); }; $('#next').onclick = () => { PAGE++; load(); };
+
+function job(start, done) {
+  start().then(() => {
+    const tick = async () => { const j = await api('/api/job'); if (j.running) { $('#job').textContent = j.message + '…'; setTimeout(tick, 600); } else if (j.error) $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(j.error); else $('#job').innerHTML = done(j.result); };
+    tick();
+  }).catch(e => $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message));
+}
+const exportDone = r => `<span class="pill ok">done</span> ${r.exported} exported to <span class="mono">${esc(r.out)}</span>` + (r.skipped_count ? `<br>${r.skipped_count} skipped (not shipped)` : '') + (r.failed_count ? `<br><span class="pill bad">${r.failed_count} failed</span>` : '');
+$('#saveDds').onclick = () => job(() => api('/api/tex/export', {names: [CUR]}), exportDone);
+$('#selExport').onclick = () => job(() => api('/api/tex/export', {names: [...SEL]}), exportDone);
+$('#savePng').onclick = () => {
+  const cv = $('#cv');
+  cv.toBlob(async blob => {
+    try {
+      const r = await fetch('/api/upload?name=' + encodeURIComponent(CUR), {method: 'POST', body: blob});
+      const d = await r.json(); if (!r.ok) throw new Error(d.error);
+      $('#job').innerHTML = `<span class="pill ok">saved</span> <span class="mono">${esc(d.saved)}</span>`;
+    } catch (e) { $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); }
+  }, 'image/png');
+};
+$('#addSel').onclick = () => { if (!SEL.has(CUR)) toggleSel(CUR, $$('#list .it').find(d => d.title === CUR)); };
+$('#selSend').onclick = () => DT.send('toolkit', {kind: 'files', archive: 'main', names: [...SEL], note: 'Textures picked in the Texture Viewer'});
+$('#selList').onclick = () => DT.exportList({kind: 'files', archive: 'main', names: [...SEL], note: 'Textures picked in the Texture Viewer'}, 'textures');
+$('#selShow').onclick = () => { ONLY = {names: [...SEL], label: 'selection'}; PAGE = 0; load(); };
+$('#selClear').onclick = () => { SEL.clear(); updSel(); if (ONLY && ONLY.label === 'selection') ONLY = null; load(); };
+
+DT.handlers.actions = m => {
+  const a = [];
+  if (m.kind === 'files') a.push(['Show these textures', () => { ONLY = {names: (m.names || []).filter(n => /\.dds$/i.test(n)).map(n => n.toLowerCase()), label: 'from ' + DT.title(m.from)}; PAGE = 0; load(); DT.drawer.classList.remove('open'); }, true]);
+  if (m.kind === 'search') a.push(['Search', () => { $('#q').value = m.query; ONLY = null; PAGE = 0; load(); DT.drawer.classList.remove('open'); }, true]);
+  if (m.kind === 'open') a.push(['Open', () => { open(m.name.toLowerCase()); DT.drawer.classList.remove('open'); }, true]);
+  return a;
+};
+
+(async () => {
+  await DT.mount('textures', $('header'));
+  for (let i = 0; i < 300; i++) {
+    try { await status(); } catch (e) { }
+    if (ST && (ST.loaded || ST.error)) break;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  load();
+})();
+</script>
+</body>
+</html>
