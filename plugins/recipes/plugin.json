@@ -1,0 +1,9 @@
+{
+  "id": "recipes",
+  "name": "Recipes",
+  "version": "1.0",
+  "author": "Division Toolkit",
+  "description": "Shareable balance rules (e.g. 'all assault rifles x2 damage'). Preview every change, then write edited copies of the configs to your output folder. Recipes are small JSON files with no game data, so they can be shared.",
+  "page": "index.html",
+  "default_enabled": true
+}

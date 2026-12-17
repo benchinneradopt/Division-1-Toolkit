@@ -44,15 +44,41 @@ var DT = {
     setInterval(DT.refreshApps, 5000);
     setInterval(DT.poll, 2500); DT.poll();
     if (opts.needsGame !== false) DT.checkSetup();
+    if (location.pathname === '/' || location.pathname === '/index.html') DT.loadInjections(appId);
   },
+
+  // scripts that plugins add to this tool (plugin.json "inject")
+  async loadInjections(appId) {
+    let list = [];
+    try { list = await api('/api/pluginmgr/inject?app=' + encodeURIComponent(appId)); } catch (e) { return; }
+    for (const x of list) {
+      const s = document.createElement('script'); s.src = x.url; s.dataset.plugin = x.plugin;
+      s.onerror = () => DT.toast('Plugin ' + x.plugin + ': could not load ' + x.url, true);
+      document.body.append(s);
+    }
+    DT.injected = list;
+  },
+
+  embedded: /DivisionToolkitApp\//.test(navigator.userAgent),
 
   async refreshApps() {
     try { DT.apps = await api('/api/apps'); } catch (e) { return; }
     const bar = DT.bar;
     const tk = DT.apps.find(a => a.id === 'toolkit');
-    bar.innerHTML = (tk && tk.running ? `<button class="dt-app-btn${location.pathname === '/launcher' ? ' self' : ''}" id="dtHome" title="Launcher">⌂</button>` : '') + DT.apps.map(a => `<button class="dt-app-btn${a.self ? ' self' : ''}" data-app="${a.id}" title="${a.self ? 'This app' : a.running ? 'Running - click to switch to it' : 'Click to start it'}"><span class="dot${a.running ? ' on' : ''}"></span>${DT.icons[a.id] || ''} ${esc(a.title)}</button>`).join('') +
+    bar.innerHTML = (tk && tk.running && !tk.gui ? `<button class="dt-app-btn${location.pathname === '/launcher' ? ' self' : ''}" id="dtHome" title="Launcher">⌂</button>` : '') + DT.apps.map(a => `<button class="dt-app-btn${a.self ? ' self' : ''}" data-app="${a.id}" title="${a.self ? 'This app' : a.running ? 'Running - click to switch to it' : 'Click to start it'}"><span class="dot${a.running ? ' on' : ''}"></span>${DT.icons[a.id] || ''} ${esc(a.title)}</button>`).join('') +
+      `<button class="dt-app-btn" id="dtModels" title="Model Viewer: weapons and wearables in 3D">◆ Models</button>` +
+      `<button class="dt-app-btn" id="dtWork" title="Mod Workshop: make and edit plugins, API reference, game data map, ideas">🛠 Workshop</button>` +
       `<button class="dt-app-btn dt-inbox-btn" id="dtInboxBtn">Inbox${DT.inbox.length ? `<span class="dt-badge">${DT.inbox.length}</span>` : ''}</button>`;
+    if (DT.embedded) {
+      document.body.classList.add('dt-embedded');
+      // inside the Division Toolkit app the sidebar switches tools; keep only the Inbox here
+      $$('.dt-app-btn:not(.dt-inbox-btn)', bar).forEach(b => b.style.display = 'none');
+    }
     $$('.dt-app-btn[data-app]', bar).forEach(b => b.onclick = () => DT.openApp(b.dataset.app));
+    if (location.pathname === '/workshop') $('#dtWork', bar).classList.add('self');
+    $('#dtWork', bar).onclick = () => { if (location.pathname !== '/workshop') DT.openPage('workshop', '/workshop'); };
+    if (location.pathname === '/models') $('#dtModels', bar).classList.add('self');
+    $('#dtModels', bar).onclick = () => { if (location.pathname !== '/models') DT.openPage('models', '/models', 'textures'); };
     if ($('#dtHome', bar)) $('#dtHome', bar).onclick = () => { if (location.pathname !== '/launcher') window.open(tk.url + 'launcher', 'dt_launcher'); };
     $('#dtInboxBtn', bar).onclick = () => { DT.drawer.classList.toggle('open'); DT.renderInbox(); };
   },
@@ -62,7 +88,8 @@ var DT = {
     const a = DT.apps.find(x => x.id === id);
     try {
       const r = await api('/api/launch', {app: id});
-      if (r.url) { window.open(r.url, 'dt_' + id); setTimeout(DT.refreshApps, 400); }
+      if (r.opened) setTimeout(DT.refreshApps, 400);
+      else if (r.url) { window.open(r.url, 'dt_' + id); setTimeout(DT.refreshApps, 400); }
       else { DT.toast(`Starting ${a.title}… it opens in its own window and browser tab.`); setTimeout(DT.refreshApps, 2500); }
     } catch (e) { DT.toast(e.message, true); }
   },
@@ -126,6 +153,20 @@ var DT = {
       });
       body.append(d);
     });
+  },
+
+  async addToProject(kind, item) {
+    try { const pr = await api('/api/project/add', {kind, item}); DT.toast(`Added to project "${pr.name}"`); return pr; }
+    catch (e) { DT.toast('Could not add: ' + e.message, true); }
+  },
+
+  // open a toolkit page (e.g. a plugin) in its own window when the launcher window is used, else a tab
+  async openPage(key, path, app) {
+    try { const r = await api('/api/openwindow', {key, path, app: app || 'toolkit'}); if (!r.opened) window.open(r.url, 'dt_' + key); }
+    catch (e) {
+      const a = app && DT.apps.find(x => x.id === app);
+      window.open(a && a.url ? a.url.replace(/\/$/, '') + path : path, 'dt_' + key);
+    }
   },
 
   // context menu helper: items = [[label, fn], ...]

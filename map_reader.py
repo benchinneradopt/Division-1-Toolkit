@@ -8,15 +8,18 @@ and can send texture lists to the Texture Viewer or file lists to the main toolk
 Run:  python map_reader.py      (or "Start Map Reader.bat")
 """
 import collections
+import hashlib
+import json
 import os
 import re
 import threading
+import time
 
 from dtcore import settings, streaming, bvm, mapmesh
 from dtcore.archive import Archive, Skip, bad_name
 from dtcore.server import App, Response
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 APP = App("maps", VERSION, "maps.html")
 LOCK = threading.Lock()
 CACHE = collections.OrderedDict()   # (game, world, tile) -> Archive
@@ -24,6 +27,42 @@ REFS = {}                           # (game, world, tile) -> grouped references
 MAIN = {"game": None, "archive": None, "unshipped": None}
 MESH = {}                           # (game, world) -> (packed bytes, note, map id)
 POINTS = {}                         # (game, world, tile) -> sampled object positions
+REFJOBS = {}                        # (game, world, tile) -> linked-files scan state
+WORLDS = {"game": None, "time": 0, "list": None}
+CACHE_TAG = "maps-2"
+
+
+def _disk_cache(kind, a, world, tile):
+    """A file in the settings folder for results that are slow to work out (dots, linked files).
+    Keyed by the tile's own index, so a game update makes a fresh one."""
+    toc = os.path.join(a.data_dir, "sdf.sdftoc")
+    try:
+        st = os.stat(toc)
+        k = "%s|%d|%d" % (toc, st.st_size, int(st.st_mtime))
+    except OSError:
+        k = a.data_dir
+    key = hashlib.sha1(("%s|%s|%s|%s|%s" % (CACHE_TAG, kind, world, tile, k)).encode()).hexdigest()[:20]
+    d = os.path.join(settings.config_dir(), "cache", "maps")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, "%s-%s.json" % (kind, key))
+
+
+def _load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _save_json(path, data):
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def game():
@@ -51,8 +90,12 @@ def tile_archive(world, tile):
 def main_archive():
     g = game()
     with LOCK:
+        if MAIN["game"] == g:
+            return MAIN["archive"]
+    a = Archive.shared(g)            # loading the index takes a few seconds: don't hold the lock meanwhile
+    with LOCK:
         if MAIN["game"] != g:
-            MAIN.update(game=g, archive=Archive.shared(g), unshipped=None)
+            MAIN.update(game=g, archive=a, unshipped=None)
         return MAIN["archive"]
 
 
@@ -69,7 +112,9 @@ def ext_of(n):
 def status(q):
     try:
         g = game()
-        ws = streaming.worlds(g)
+        if WORLDS["game"] != g or WORLDS["list"] is None or time.time() - WORLDS["time"] > 120:
+            WORLDS.update(game=g, list=streaming.worlds(g), time=time.time())
+        ws = WORLDS["list"]
     except Exception as ex:
         return {"version": VERSION, "loaded": False, "error": str(ex)}
     if not ws:
@@ -133,15 +178,21 @@ def tile_file(q):
     return info
 
 
-@APP.post("/api/map/tile_refs")
-def tile_refs(b):
-    """Every file path referenced by any file in the tile, grouped by type (cached)."""
-    world, tile = b["world"], b["tile"]
-    key = (game(), world, tile)
-    if key not in REFS:
+def _scan_refs(key, world, tile):
+    """Read every file in a tile and collect the paths it names. Runs in its own thread; the
+    global tile has about 52,600 files, so this can take a couple of minutes the first time."""
+    st = REFJOBS[key]
+    try:
         a = tile_archive(world, tile)
         seen = collections.Counter()
-        for n in a.names:
+        st["total"] = len(a.names)
+        for i, n in enumerate(a.names):
+            if st.get("cancel"):
+                st.update(running=False, error="Stopped.")
+                return
+            st["read"] = i + 1
+            if i % 40 == 0:
+                time.sleep(0.002)          # let the rest of the app (map, file lists) answer meanwhile
             try:
                 d = a.read(n)
                 strings = None
@@ -162,8 +213,40 @@ def tile_refs(b):
         groups = collections.defaultdict(list)
         for r, c in seen.most_common():
             groups[ext_of(r)].append({"path": r, "uses": c, "in_main": bool(main and r in main.entries)})
-        REFS[key] = {"total": len(seen), "groups": dict(groups)}
-    return REFS[key]
+        result = {"total": len(seen), "groups": dict(groups)}
+        REFS[key] = result
+        _save_json(_disk_cache("refs", a, world, tile), result)
+        st.update(running=False, done=True)
+    except Exception as ex:
+        st.update(running=False, error="%s: %s" % (type(ex).__name__, ex))
+
+
+@APP.post("/api/map/tile_refs")
+def tile_refs(b):
+    """Every file path referenced by any file in the tile, grouped by type. Answers at once with the
+    result if it is known (memory or the disk cache); otherwise starts a background scan and answers
+    with its progress. Call again to follow it."""
+    world, tile = b["world"], b["tile"]
+    key = (game(), world, tile)
+    if key in REFS:
+        return dict(REFS[key], done=True)
+    a = tile_archive(world, tile)
+    cached = _load_json(_disk_cache("refs", a, world, tile))
+    if cached is not None:
+        REFS[key] = cached
+        return dict(cached, done=True)
+    st = REFJOBS.get(key)
+    if b.get("cancel") and st:
+        st["cancel"] = True
+        return {"done": False, "running": False, "stopped": True}
+    if st is None or (not st.get("running") and (st.get("error") or b.get("restart"))):
+        st = REFJOBS[key] = {"running": True, "read": 0, "total": len(a.names), "error": None, "started": time.time()}
+        threading.Thread(target=_scan_refs, args=(key, world, tile), daemon=True).start()
+    if st.get("error"):
+        return {"done": False, "running": False, "error": st["error"]}
+    el = time.time() - st["started"]
+    left = (st["total"] - st["read"]) * el / st["read"] if st["read"] > 50 else None
+    return {"done": False, "running": True, "read": st["read"], "files": st["total"], "seconds_left": left}
 
 
 @APP.post("/api/map/search")
@@ -194,7 +277,7 @@ def world_search(b):
 
 @APP.get("/api/map/unshipped")
 def unshipped(q):
-    """Main-index entries that point at packages 3000+ (map data not in the install)."""
+    """Main-index entries stored in packages 3000+ (the sdf-d files: baked maps, cutscenes, big texture mips)."""
     a = main_archive()
     if MAIN["unshipped"] is None:
         c = collections.Counter()
@@ -231,13 +314,13 @@ def world_mesh(world):
         try:
             m = mapmesh.parse(main.read(name))
         except Skip:
-            last = "the map mesh for %s is not shipped" % w
+            last = "the map mesh for %s could not be read" % w
             continue
         except Exception as ex:
             last = str(ex)
             continue
         if i:
-            note = "This world's own map isn't shipped, so this shows the %s map (same city)." % streaming.WORLD_NAMES.get(w, w).split(" (")[0]
+            note = "This world's own map could not be read, so this shows the %s map (same city)." % streaming.WORLD_NAMES.get(w, w).split(" (")[0]
         MESH[key] = (mapmesh.pack(m), note, mid)
         return MESH[key]
     raise RuntimeError(last)
@@ -258,9 +341,14 @@ def tile_points(q):
     key = (game(), world, tile)
     if key not in POINTS:
         a = tile_archive(world, tile)
+        path = _disk_cache("points", a, world, tile)
+        cached = _load_json(path)
+        if cached is not None:
+            POINTS[key] = [tuple(p) for p in cached]
+            return {"points": POINTS[key], "count": len(POINTS[key])}
         pts = []
         files = [n for n in a.names if n.endswith((".mbuilding", ".mbucket", ".mgraphobject"))]
-        step = max(1, len(files) // 4000)          # big tiles (global): sample
+        step = max(1, len(files) // 1500)          # a sample is plenty for the dots (at most 8,000 are shown)
         for n in files[::step]:
             try:
                 pts += [(round(x, 1), round(z, 1)) for x, _, z in mapmesh.positions(a.read(n), 200)]
@@ -274,6 +362,7 @@ def tile_points(q):
         if len(pts) > 8000:
             pts = pts[::len(pts) // 8000 + 1]
         POINTS[key] = pts
+        _save_json(path, pts)
     pts = POINTS[key]
     return {"points": pts, "count": len(pts)}
 
@@ -285,6 +374,23 @@ def extract(b):
     names = [n for n in (b.get("names") or []) if n in a.entries] if b.get("names") is not None else list(a.names)
     dest = os.path.join(out_dir(), "extracted_maps", streaming.safe_part(world), streaming.safe_part(tile))
     return APP.run_job(lambda p: a.extract(names, dest, p))
+
+
+def preload():
+    """At start-up (in the background): list the worlds and prepare the Manhattan map, so the Map
+    Reader opens at once. The game index is shared with the other tools, so it is only loaded once."""
+    try:
+        if not APP.settings.get("game"):
+            return
+        status({})
+        ws = [w["id"] for w in WORLDS["list"] or []]
+        if ws:
+            world_mesh("nyc_manhattan" if "nyc_manhattan" in ws else ws[0])
+    except Exception as ex:
+        print("Map Reader: could not prepare the map: %s" % ex)
+
+
+APP.on_ready = preload
 
 
 def main():

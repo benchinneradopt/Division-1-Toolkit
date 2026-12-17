@@ -37,6 +37,7 @@ DEFAULT_GAME_PATHS = [
     r"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's The Division",
     os.path.expanduser("~/.steam/steam/steamapps/common/Tom Clancy's The Division"),
     os.path.expanduser("~/.local/share/Steam/steamapps/common/Tom Clancy's The Division"),
+    os.path.expanduser("~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Tom Clancy's The Division"),
 ]
 
 _lock = threading.Lock()
@@ -52,6 +53,11 @@ def app_dir():
 def resource_dir():
     """Folder holding ui/ and GUIDE.md (inside the bundle when built as .exe)."""
     return getattr(sys, "_MEIPASS", app_dir())
+
+
+def output_dir():
+    """The output folder chosen in the launcher (default: output next to the toolkit)."""
+    return load().get("out") or os.path.join(app_dir(), "output")
 
 
 def config_dir():

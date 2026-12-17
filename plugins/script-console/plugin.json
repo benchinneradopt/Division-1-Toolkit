@@ -1,0 +1,10 @@
+{
+  "id": "script-console",
+  "name": "Script Console",
+  "version": "1.0",
+  "author": "Division Toolkit",
+  "description": "Type a few lines of Python to query the game data and get tables you can export to CSV, e.g. 'all weapons with RPM over 800'. Comes with examples.",
+  "warning": "Runs the Python code you type, with your user rights. Only run code you understand.",
+  "page": "index.html",
+  "default_enabled": false
+}

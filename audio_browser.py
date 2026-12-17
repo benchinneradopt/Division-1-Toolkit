@@ -17,7 +17,7 @@ from dtcore.archive import Archive, bad_name
 from dtcore.audio import AudioIndex, wem_info, find_vgmstream, to_wav, download_vgmstream, VGM_URL, VGM_PAGE
 from dtcore.server import App, FileResponse
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 APP = App("audio", VERSION, "audio.html")
 STATE = {"index": None, "game": None}
 LOCK = threading.Lock()

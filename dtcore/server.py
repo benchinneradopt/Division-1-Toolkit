@@ -8,6 +8,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -17,11 +18,14 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import settings
+from . import project
 
 ALLOWED_MESSAGE_KINDS = {"files", "search", "open", "note"}
 
-# Filled by launcher.py: app id -> function that starts that app inside this process.
+# Filled by the launchers: app id -> function that starts that app inside this process.
 IN_PROCESS = {}
+# Set by the window launcher: function(app_id, url) that opens a tool in its own window.
+OPENER = None
 
 
 
@@ -61,6 +65,7 @@ class App:
         self.on_message = None       # optional callback(message) -> None
         self.port = None
         self.pages = {}              # extra HTML pages: url path -> file in ui/
+        self.extra = []              # extra handlers: fn(method, path, query_or_body) -> response or None
         self.on_ready = None
 
     # -- routing ---------------------------------------------------------------------
@@ -147,19 +152,22 @@ class App:
         out = []
         for k, v in settings.APPS.items():
             port = self.port if k == self.id else settings.running_port(k)
-            out.append({"id": k, "title": v["title"], "running": bool(port),
+            out.append({"id": k, "title": v["title"], "running": bool(port), "gui": OPENER is not None,
                         "url": "http://127.0.0.1:%d/" % port if port else None, "self": k == self.id})
         return out
 
     def launch(self, app):
-        if app not in settings.APPS or app == self.id:
+        if app not in settings.APPS or (app == self.id and not OPENER):
             raise ValueError("unknown app")
         port = settings.running_port(app)
-        if port:
-            return {"running": True, "url": "http://127.0.0.1:%d/" % port}
-        if app in IN_PROCESS:
+        if not port and app in IN_PROCESS:
             port = IN_PROCESS[app]()
-            return {"running": True, "url": "http://127.0.0.1:%d/" % port}
+        if port:
+            url = "http://127.0.0.1:%d/" % port
+            if OPENER:
+                OPENER(app, url)
+                return {"running": True, "url": url, "opened": True}
+            return {"running": True, "url": url}
         info = settings.APPS[app]
         here = settings.app_dir()
         if getattr(sys, "frozen", False):
@@ -189,6 +197,13 @@ class App:
                 return list(self.inbox)
         if path == "/api/job":
             return self.job
+        if path == "/api/project":
+            return project.load()
+        if path == "/api/project/list":
+            return project.listing()
+        if path == "/api/project/export":
+            d = project.load()
+            return FileResponse(d["_path"], "application/json", download_name=project.safe_filename(d["name"]) + ".dtproject")
         return None
 
     def builtin_post(self, path, b):
@@ -218,6 +233,48 @@ class App:
                 ids = b.get("ids")
                 self.inbox = [m for m in self.inbox if ids is not None and m["id"] not in ids]
             return {"ok": True}
+        if path.startswith("/api/project/"):
+            op = path[len("/api/project/"):]
+            if op == "add":
+                return project.add(b.get("kind"), b.get("item") or {})
+            if op == "remove":
+                return project.remove(b.get("kind"), int(b.get("index", -1)))
+            if op == "note":
+                return project.set_note(b.get("key"), b.get("text") or "")
+            if op == "named":
+                return project.set_named(b.get("section"), b.get("name"), b.get("value"))
+            if op == "meta":
+                def fn(d):
+                    if b.get("name"):
+                        d["name"] = str(b["name"])[:80]
+                    if b.get("description") is not None:
+                        d["description"] = str(b["description"])[:4000]
+                return project.update(fn)
+            if op == "new":
+                return project.new(b.get("name"))
+            if op == "open":
+                p = os.path.abspath(b.get("path") or "")
+                if os.path.dirname(p) != os.path.abspath(project.projects_dir()):
+                    raise ValueError("pick a project from the list")
+                return project.open_path(p)
+            if op == "import":
+                return project.import_data(b.get("data"))
+            return None
+        if path == "/api/openwindow":
+            app = b.get("app") or "toolkit"
+            allowed = {"toolkit": ("/plugins/", "/workshop"), "textures": ("/models", "/studio", "/gear")}
+            if app not in allowed:
+                raise ValueError("bad page")
+            port = self.port if self.id == app else settings.running_port(app)
+            rel = b.get("path") or ""
+            key = re.sub(r"[^\w\-]", "", b.get("key") or "page")[:60] or "page"
+            if not rel.startswith(allowed[app]) or ".." in rel or not port:
+                raise ValueError("bad page")
+            url = "http://127.0.0.1:%d%s" % (port, rel)
+            if OPENER:
+                OPENER(key, url)
+                return {"opened": True, "url": url}
+            return {"opened": False, "url": url}
         if path == "/api/import":
             data = b.get("list") or {}
             if data.get("format") != "dtlist":
@@ -318,6 +375,11 @@ class App:
                     r = app.builtin_get(path, q)
                     if r is None and path in app.get_routes:
                         r = app.get_routes[path](q)
+                    if r is None:
+                        for h in app.extra:
+                            r = h("GET", path, q)
+                            if r is not None:
+                                break
                     self.reply(r)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
@@ -355,6 +417,11 @@ class App:
                     r = app.builtin_post(path, b)
                     if r is None and path in app.post_routes:
                         r = app.post_routes[path](b)
+                    if r is None:
+                        for h in app.extra:
+                            r = h("POST", path, b)
+                            if r is not None:
+                                break
                     self.reply(r)
                 except (BrokenPipeError, ConnectionResetError):
                     pass

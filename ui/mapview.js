@@ -14,6 +14,25 @@
     const note = r.headers.get('X-Map-Note');
     const buf = await r.arrayBuffer();
     progress && progress('Drawing the map…');
+    // draw in a background worker so the page stays responsive; the old way below is the fallback
+    try {
+      const out = await new Promise((res, rej) => {
+        const w = new Worker('/static/mapraster.js');
+        w.onmessage = e => { w.terminate(); e.data.ok ? res(e.data) : rej(new Error(e.data.error)); };
+        w.onerror = e => { w.terminate(); rej(new Error(e.message || 'worker failed')); };
+        w.postMessage({buf, res: 3072}, [buf]);
+      });
+      const cv = document.createElement('canvas'); cv.width = out.w; cv.height = out.h;
+      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(out.pixels), out.w, out.h), 0, 0);
+      RENDERS[world] = {canvas: cv, bbox: out.bbox, sc: out.sc, note};
+      return RENDERS[world];
+    } catch (e) {
+      if (buf.byteLength) console.warn('Map worker:', e.message, '- drawing on the page instead');
+    }
+    return drawOnPage(world, buf.byteLength ? buf : await (await fetch('/api/map/mesh?world=' + encodeURIComponent(world))).arrayBuffer(), note);
+  }
+
+  async function drawOnPage(world, buf, note) {
     await new Promise(res => setTimeout(res, 20));
     const dv = new DataView(buf);
     if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== 'DTM1') throw new Error('bad map data');

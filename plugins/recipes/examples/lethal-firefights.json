@@ -1,0 +1,10 @@
+{
+  "name": "Lethal firefights",
+  "description": "Mil-sim feel: player guns hit three times harder, headshots are deadly, enemies have a third of their health.",
+  "author": "Division Toolkit example",
+  "rules": [
+    {"files": "^juice/weapon/.*\\.mweapon$", "block": "^(?!npc_)[^/]+$", "field": "myDamageMin|myDamageMax", "op": "mul", "value": 3, "why": "player gun damage x3"},
+    {"files": "^juice/weapon/.*\\.mweapon$", "block": "^(?!npc_)[^/]+$", "field": "myDamageMultiplierHead", "op": "set", "value": 4.0, "why": "headshots x4"},
+    {"files": "^juice/attribute/progression/", "block": "^(gen|cle|bra|lmb2?|sog|hun|uw_hun|pal|svdz)_[^/]*/myAttributes/Health$", "field": "myBaseValue", "op": "mul", "value": 0.35, "why": "enemy health x0.35"}
+  ]
+}

@@ -49,14 +49,20 @@ class Archive:
                 a = _SHARED[key] = cls.for_game(game)
             return a
 
-    def __init__(self, data_dir, label="main"):
+    def __init__(self, data_dir, label="main", toc_bytes=None, overrides=None):
+        """toc_bytes: parse this TOC instead of data_dir/sdf.sdftoc (used to check a TOC before it is
+        written). overrides: {package file name: path} for packages that live somewhere else."""
         self.data_dir = data_dir
         self.label = label
-        toc = os.path.join(data_dir, "sdf.sdftoc")
-        if not os.path.exists(toc):
-            raise FileNotFoundError("No sdf.sdftoc in %s" % data_dir)
-        with open(toc, "rb") as f:
-            d = f.read()
+        self.overrides = dict(overrides or {})
+        if toc_bytes is None:
+            toc = os.path.join(data_dir, "sdf.sdftoc")
+            if not os.path.exists(toc):
+                raise FileNotFoundError("No sdf.sdftoc in %s" % data_dir)
+            with open(toc, "rb") as f:
+                d = f.read()
+        else:
+            d = bytes(toc_bytes)
         magic, ver, size, zsize = struct.unpack_from("<4sIII", d, 0)
         if magic != b"WEST":
             raise ValueError("Not a Snowdrop TOC (magic %r)" % magic)
@@ -72,6 +78,8 @@ class Archive:
         for fn in os.listdir(data_dir):
             if fn.endswith(".sdfdata"):
                 self.sizes[fn] = os.path.getsize(os.path.join(data_dir, fn))
+        for fn, path in self.overrides.items():
+            self.sizes[fn] = os.path.getsize(path)
 
     @classmethod
     def for_game(cls, game):
@@ -144,9 +152,10 @@ class Archive:
 
     @staticmethod
     def package_name(pkg):
-        if pkg >= 3000:
-            raise Skip("map data, not shipped in this package set")
-        return "sdf-%s-%04d.sdfdata" % ("abc"[pkg // 1000], pkg)
+        """Package number -> file: 0-999 sdf-a, 1000-1999 sdf-b, 2000-2999 sdf-c, 3000-3999 sdf-d, ..."""
+        if pkg >= 26000:
+            raise ValueError("package number %d out of range" % pkg)
+        return "sdf-%s-%04d.sdfdata" % (chr(ord("a") + pkg // 1000), pkg)
 
     def _check_chunk(self, ch):
         fn = self.package_name(ch["pkg"])
@@ -159,7 +168,7 @@ class Archive:
             raise ValueError("compressed size larger than file size")
         if ch.get("pages") and sum(v or PAGE for v in ch["pages"]) != ch["csize"]:
             raise ValueError("texture page table does not add up")
-        return os.path.join(self.data_dir, fn)
+        return self.overrides.get(fn) or os.path.join(self.data_dir, fn)
 
     def check(self, e):
         if e["tag"] == "C":
@@ -168,8 +177,6 @@ class Archive:
             h = self.dds_headers[e["header"]] if e["header"] < len(self.dds_headers) else None
             if h is None:
                 raise ValueError("texture header %d missing from the TOC" % e["header"])
-            if e["chunks"][0]["pkg"] >= 3000:
-                raise Skip("texture whose full-size mips are not shipped (low-res preview only)")
             for ch in e["chunks"]:
                 self._check_chunk(ch)
             return None
@@ -242,11 +249,13 @@ class Archive:
         """Like read(), for previews: when a texture's full-size mips are not shipped,
         fall back to its small-mip tail. Returns (dds_bytes, note or None)."""
         e = self.entry(name)
-        if e["tag"] == "C" and e["header"] is not None and e["chunks"][0]["pkg"] >= 3000 and allow_low_res:
+        if e["tag"] == "C" and e["header"] is not None and allow_low_res \
+                and self.package_name(e["chunks"][0]["pkg"]) not in self.sizes:
             c2 = e["chunks"][1]
             d2 = self._inflate(self._raw(c2), c2["size"], c2["csize"], c2["pages"])
             dds, info = textures.build_tail_only(self.dds_headers[e["header"]], e["chunks"][0]["size"], d2)
-            return dds, "Low-res only: the full-size mips are stored in map packages that are not shipped."
+            return dds, "Low-res only: the package with the full-size mips (%s) is missing - try Steam's Verify integrity." % \
+                self.package_name(e["chunks"][0]["pkg"])
         return self.read(name), None
 
     def read_text(self, name):

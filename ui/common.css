@@ -63,3 +63,6 @@ body.dt-app{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Sego
 .dt-menu{position:fixed;z-index:80;background:#1d2126;border:1px solid #3a414a;border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.5);font:13px "Segoe UI",system-ui,sans-serif;min-width:200px}
 .dt-menu div{padding:6px 10px;border-radius:5px;cursor:pointer;color:var(--text)}
 .dt-menu div:hover{background:#2a2f35}
+
+/* inside the Division Toolkit app: the app's page bar shows the tool name */
+.dt-embedded header h1{display:none}

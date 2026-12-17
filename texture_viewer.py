@@ -17,8 +17,15 @@ from dtcore.server import App, Response
 from dtcore import textures
 from dtcore.categories import category, subgroup, LABELS, CATEGORIES
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 APP = App("textures", VERSION, "textures.html")
+APP.pages["/studio"] = "studio.html"
+APP.pages["/gear"] = "gear.html"
+APP.pages["/models"] = "models.html"
+APP.pages["/wardrobe"] = "wardrobe.html"
+from dtcore import mods, modelview  # noqa: E402
+APP.extra.append(mods.Handler(APP).handle)
+APP.extra.append(modelview.Handler(lambda: index().a).handle)
 
 KINDS = [  # (id, label, regex on file name)
     ("d", "Diffuse / colour", r"(_d|_diffuse|_col|_albedo)(\d*|_\w{1,3})?\.dds$"),
@@ -47,7 +54,7 @@ class Index:
                 if h:
                     i = textures.describe(h)
                     m.update(w=i["width"], h=i["height"], f=i["format"])
-                if e["chunks"][0]["pkg"] >= 3000:
+                if self.a.package_name(e["chunks"][0]["pkg"]) not in self.a.sizes:
                     m["low"] = True
             else:
                 m["bytes"] = e["size"]
@@ -191,7 +198,7 @@ def tex_info(q):
     r = {"name": name, "category": LABELS[category(name)], "group": subgroup(name, category(name)), "stored": "packed texture (header table + 2 chunks)" if e["tag"] == "C" else "loose .dds file"}
     if e["tag"] == "C":
         r["chunks"] = [{"bytes": c["size"], "compressed": c["csize"], "package": c["pkg"],
-                        "shipped": c["pkg"] < 3000} for c in e["chunks"]]
+                        "shipped": ix.a.package_name(c["pkg"]) in ix.a.sizes} for c in e["chunks"]]
         r["header_slot"] = e["header"]
     else:
         r["bytes"] = e["size"]

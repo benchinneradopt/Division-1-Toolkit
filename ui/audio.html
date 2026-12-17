@@ -50,6 +50,7 @@ audio{width:100%;margin-top:8px}
       <button class="btn" id="playBtn" disabled>▶ Play</button>
       <div class="row" style="gap:6px"><button class="btn sec" id="wemBtn" disabled style="flex:1">Export .wem</button><button class="btn sec" id="wavBtn" disabled style="flex:1">Export .wav</button></div>
       <button class="btn sec" id="addBtn" disabled>Add to selection</button>
+      <button class="btn sec" id="pinBtn" disabled title="Pin this sound in your project">☆ Project</button>
       <div id="job" class="muted" style="font-size:12px"></div>
     </div>
     <div class="sec">
@@ -122,8 +123,10 @@ async function load() {
 
 function openBank(b) { SRC = 'bank:' + b; ONLY = null; PAGE = 0; $('#q').value = ''; load(); }
 
+let CURIT = null;
+$('#pinBtn').onclick = () => CURIT && DT.addToProject('pins', {tool: 'audio', archive: 'main', name: CURIT.src, label: CURIT.name !== CURIT.src ? CURIT.name : ''});
 async function select(it, el) {
-  CUR = it.src; $$('#list .it').forEach(d => d.classList.toggle('on', d === el));
+  CUR = it.src; CURIT = it; $('#pinBtn').disabled = false; $$('#list .it').forEach(d => d.classList.toggle('on', d === el));
   $('#aName').textContent = it.name; $('#aInfo').innerHTML = ''; $('#aMsg').textContent = '';
   ['#playBtn', '#wemBtn', '#wavBtn', '#addBtn'].forEach(s => $(s).disabled = !!it.bank);
   try {

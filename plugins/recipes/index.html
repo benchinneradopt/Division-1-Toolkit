@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recipes - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.layout{grid-template-columns:300px 1fr 1fr}
+.rec{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:8px;align-items:flex-start}
+.rec:hover{background:#1f2328}.rec.on{background:#262b31;box-shadow:inset 3px 0 var(--accent)}
+.rec b{display:block;font-size:13px}.rec small{color:var(--dim);font-size:11px}
+textarea{width:100%;flex:1;min-height:300px;background:#0f1114;color:#e6e8eb;border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.45 var(--mono);resize:none}
+.col{display:flex;flex-direction:column;min-height:0;padding:12px 14px;gap:8px}
+.chg{table-layout:fixed;width:100%}.chg td{font:11px var(--mono);word-break:break-all;vertical-align:top}.chg th:nth-child(1){width:42%}.chg th:nth-child(2){width:30%}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>RECIPES</span></h1><span class="status" id="status">shareable balance rules</span></header>
+<div class="layout">
+  <div class="pane">
+    <div class="pad" style="padding-bottom:4px"><p class="muted" style="font-size:12px;margin:0">Tick recipes to stack them (they run top to bottom). Click one to edit it.</p></div>
+    <div id="list"></div>
+    <div class="pad row"><button class="btn sec" id="newBtn">New recipe</button><button class="btn sec" id="impBtn">Import .json…</button><input type="file" id="file" accept=".json" style="display:none"></div>
+  </div>
+  <div class="pane col">
+    <div class="row"><b id="edName">-</b><span class="muted" id="edSrc" style="font-size:12px"></span></div>
+    <textarea id="ed" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn sec" id="checkBtn">Check</button>
+      <button class="btn sec" id="saveBtn">Save to project</button>
+      <button class="btn sec" id="dlBtn">Download .json</button>
+      <button class="btn sec" id="delBtn">Remove from project</button>
+      <span id="edMsg" class="muted" style="font-size:12px"></span>
+    </div>
+    <details class="muted" style="font-size:12px"><summary>How rules work</summary>
+      <pre>{"files": "regex on the path under rogue/game system data/",
+ "block": "regex on the block path (optional), e.g. ^bra_gunner/myAttributes/Health$",
+ "type":  "regex on the block type (optional), e.g. Weapon",
+ "field": "field name or regex, e.g. myDamageMin|myDamageMax",
+ "op":    "set | mul | add | min | max",
+ "value": 3,
+ "why":   "text for the report"}</pre>
+      Use the Config Explorer plugin to find files, block paths and field names.</details>
+  </div>
+  <div class="pane col">
+    <div class="row"><button class="btn" id="prevBtn">Preview changes</button><button class="btn sec" id="genBtn">Write edited copies</button></div>
+    <div id="job" class="muted" style="font-size:12px">Nothing is written until you click "Write edited copies", and then only to your output folder.</div>
+    <div id="out" style="overflow:auto;flex:1"></div>
+  </div>
+</div>
+<script src="/static/common.js"></script>
+<script>
+const P = '/api/plugins/recipes/';
+let ALL = [], CUR = null;
+const on = new Set();
+
+async function load() {
+  const ex = await api(P + 'examples'), pr = await api('/api/project');
+  ALL = Object.entries(ex).map(([n, r]) => ({name: n, recipe: r, src: 'example'}))
+    .concat(Object.entries(pr.recipes || {}).map(([n, r]) => ({name: n, recipe: r, src: 'project'})));
+  $('#status').textContent = `project: ${pr.name}`;
+  draw();
+  if (!CUR && ALL.length) pick(ALL[0]);
+}
+function draw() {
+  $('#list').innerHTML = '';
+  ALL.forEach(it => {
+    const d = document.createElement('div'); d.className = 'rec' + (CUR && CUR.name === it.name && CUR.src === it.src ? ' on' : '');
+    const k = it.src + ':' + it.name;
+    d.innerHTML = `<input type="checkbox" ${on.has(k) ? 'checked' : ''}><div><b>${esc(it.name)}</b><small>${it.src === 'example' ? 'example' : 'in your project'} · ${(it.recipe.rules || []).length} rules</small><br><small>${esc(it.recipe.description || '')}</small></div>`;
+    const cb = d.querySelector('input');
+    cb.onclick = e => { e.stopPropagation(); cb.checked ? on.add(k) : on.delete(k); };
+    d.onclick = () => pick(it);
+    $('#list').append(d);
+  });
+}
+function pick(it) {
+  CUR = it; $('#ed').value = JSON.stringify(it.recipe, null, 2); $('#edName').textContent = it.name;
+  $('#edSrc').textContent = it.src === 'example' ? '(example - save to keep your edits)' : '(saved in your project)';
+  $('#edMsg').textContent = ''; draw();
+}
+function edited() { return JSON.parse($('#ed').value); }
+$('#checkBtn').onclick = async () => { try { await api(P + 'check', {recipe: edited()}); $('#edMsg').innerHTML = '<span class="pill ok">looks good</span>'; } catch (e) { $('#edMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); } };
+$('#saveBtn').onclick = async () => {
+  try { const r = edited(); await api(P + 'check', {recipe: r}); const name = r.name || CUR.name;
+    await api('/api/project/named', {section: 'recipes', name, value: r}); DT.toast('Saved to your project'); CUR = {name, recipe: r, src: 'project'}; await load(); pick(ALL.find(x => x.src === 'project' && x.name === name)); }
+  catch (e) { $('#edMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); }
+};
+$('#delBtn').onclick = async () => { if (CUR.src !== 'project') return DT.toast('Examples can\'t be removed'); await api('/api/project/named', {section: 'recipes', name: CUR.name, value: null}); CUR = null; load(); };
+$('#dlBtn').onclick = () => { try { const r = edited(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], {type: 'application/json'})); a.download = (r.name || 'recipe').replace(/[^\w\- ]/g, '') + '.recipe.json'; a.click(); } catch (e) { DT.toast(e.message, true); } };
+$('#newBtn').onclick = () => pick({name: 'New recipe', src: 'new', recipe: {name: 'New recipe', description: '', author: '', rules: [{files: '^juice/weapon/.*\\.mweapon$', block: '^(?!npc_)[^/]+$', field: 'myRPM', op: 'mul', value: 1.0, why: 'example rule'}]}});
+$('#impBtn').onclick = () => $('#file').click();
+$('#file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const r = JSON.parse(await f.text()); pick({name: r.name || f.name, recipe: r, src: 'new'}); $('#edMsg').textContent = 'Imported - click Save to project to keep it.'; } catch (x) { DT.toast('Not a valid recipe: ' + x.message, true); } e.target.value = ''; };
+
+function chosen() {
+  const list = ALL.filter(it => on.has(it.src + ':' + it.name)).map(it => it === CUR ? edited() : it.recipe);
+  if (!list.length) return [edited()];
+  return list;
+}
+async function runJob(path) {
+  let recipes; try { recipes = chosen(); } catch (e) { return DT.toast('Recipe JSON: ' + e.message, true); }
+  $('#out').innerHTML = '';
+  try { await api(P + path, {recipes}); } catch (e) { $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); return; }
+  const tick = async () => { const j = await api('/api/job');
+    if (j.running) { $('#job').textContent = j.message + '…'; return setTimeout(tick, 500); }
+    if (j.error) { $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(j.error); return; }
+    show(j.result); };
+  tick();
+}
+function show(r) {
+  $('#job').innerHTML = r.mode === 'generate' ? `<span class="pill ok">written</span> ${fmt(r.total)} changes in ${fmt(r.files)} files → <span class="mono">${esc(r.out)}</span>` : `<span class="pill ok">preview</span> ${fmt(r.total)} changes in ${fmt(r.files)} files (nothing written)`;
+  let h = '<h3>Rules</h3><table>' + r.counts.map(c => `<tr><td>${esc(c.recipe)} #${c.rule}</td><td>${esc(c.why)}</td><td class="n">${fmt(c.changes)}</td></tr>`).join('') + '</table>';
+  if (r.notes.length) h += '<h3>Notes</h3><ul class="muted" style="font-size:12px">' + r.notes.slice(0, 40).map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
+  if (r.changes) h += `<h3>Changes${r.total > r.changes.length ? ` (first ${r.changes.length})` : ''}</h3><table class="chg"><tr><th>File</th><th>Block / field</th><th>Before</th><th>After</th></tr>` +
+    r.changes.map(c => `<tr title="${esc(c.why)}"><td>${esc(c.file)}:${c.line}</td><td>${esc(c.block)}<br><b>${esc(c.field)}</b></td><td>${esc(c.before)}</td><td style="color:var(--accent)">${esc(c.after)}</td></tr>`).join('') + '</table>';
+  $('#out').innerHTML = h;
+}
+$('#prevBtn').onclick = () => runJob('preview');
+$('#genBtn').onclick = () => runJob('generate');
+DT.mount('toolkit', $('header'), {needsGame: false}).then(load);
+</script>
+</body>
+</html>

@@ -79,6 +79,8 @@
       <button class="btn" id="saveDds" disabled>Export .dds</button>
       <button class="btn sec" id="savePng" disabled>Save as .png (current view)</button>
       <button class="btn sec" id="addSel" disabled>Add to selection</button>
+      <button class="btn sec" id="pinTex" disabled title="Pin this texture in your project">☆ Project</button>
+      <button class="btn sec" id="studioBtn" disabled title="Make a cosmetic replacement for this texture">Replace in Texture Studio</button>
       <div id="job" class="muted" style="font-size:12px"></div>
     </div>
     <div class="sec">
@@ -166,17 +168,19 @@ async function fetchDds(name, max) {
   return {buf: await r.arrayBuffer(), full: [+r.headers.get('X-Tex-Width'), +r.headers.get('X-Tex-Height')], note: r.headers.get('X-Tex-Note')};
 }
 
+$('#studioBtn').onclick = () => CUR && window.open('/studio?target=' + encodeURIComponent(CUR), 'dt_studio');
+$('#pinTex').onclick = () => CUR && DT.addToProject('pins', {tool: 'textures', archive: 'main', name: CUR});
 async function open(name, fullSize) {
   CUR = name; setMode('view');
   $$('#list .it').forEach(d => d.classList.toggle('on', d.title === name));
   $('#tName').textContent = name; $('#tInfo').innerHTML = ''; $('#tNote').textContent = '';
-  ['#saveDds', '#savePng', '#addSel'].forEach(s => $(s).disabled = false);
+  ['#saveDds', '#savePng', '#addSel', '#pinTex', '#studioBtn'].forEach(s => $(s).disabled = false);
   $('#msg').textContent = 'Loading…'; $('#msg').style.display = 'flex';
   api('/api/tex/info?name=' + encodeURIComponent(name)).then(i => {
     if (CUR !== name) return;
     const rows = [['Category', i.category + (i.group ? ' › ' + i.group : '')], ['Format', i.format], ['Size', i.width ? `${i.width} × ${i.height}` : '-'], ['Mips', i.mips], ['Stored as', i.stored],
       ['DDS size', i.dds_bytes ? fmtBytes(i.dds_bytes) : '-']];
-    if (i.full_size && i.full_size[0] !== i.width) rows.push(['Full size', `${i.full_size[0]} × ${i.full_size[1]} (not shipped)`]);
+    if (i.full_size && i.full_size[0] !== i.width) rows.push(['Full size', `${i.full_size[0]} × ${i.full_size[1]} (package missing)`]);
     if (i.chunks) rows.push(['Chunks', i.chunks.map(c => `${fmtBytes(c.bytes)} @ pkg ${c.package}${c.shipped ? '' : ' (missing)'}`).join('<br>')]);
     $('#tInfo').innerHTML = rows.map(([k, v]) => `<b>${k}</b><span>${typeof v === 'string' && v.includes('<br>') ? v : esc(v ?? '-')}</span>`).join('');
     $('#tNote').textContent = i.note || i.error || '';
@@ -290,7 +294,7 @@ function job(start, done) {
     tick();
   }).catch(e => $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message));
 }
-const exportDone = r => `<span class="pill ok">done</span> ${r.exported} exported to <span class="mono">${esc(r.out)}</span>` + (r.skipped_count ? `<br>${r.skipped_count} skipped (not shipped)` : '') + (r.failed_count ? `<br><span class="pill bad">${r.failed_count} failed</span>` : '');
+const exportDone = r => `<span class="pill ok">done</span> ${r.exported} exported to <span class="mono">${esc(r.out)}</span>` + (r.skipped_count ? `<br>${r.skipped_count} skipped (package missing)` : '') + (r.failed_count ? `<br><span class="pill bad">${r.failed_count} failed</span>` : '');
 $('#saveDds').onclick = () => job(() => api('/api/tex/export', {names: [CUR]}), exportDone);
 $('#selExport').onclick = () => job(() => api('/api/tex/export', {names: [...SEL]}), exportDone);
 $('#savePng').onclick = () => {

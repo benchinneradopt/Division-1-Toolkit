@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model Viewer - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.mv{flex:1;display:grid;grid-template-columns:300px 1fr 330px;min-height:0}
+.side{min-height:0;overflow:auto;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.side:last-child{border-right:0;border-left:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:10px 10px 0}
+.tabs button{flex:1;background:#1b1f24;border:1px solid var(--line);color:var(--dim);padding:7px;border-radius:6px 6px 0 0;cursor:pointer;font:13px "Segoe UI",system-ui,sans-serif}
+.tabs button.on{color:var(--text);border-color:var(--accent);border-bottom-color:transparent;background:#22262c}
+.filters{padding:8px 10px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.filters input{flex:1;min-width:120px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:#15181c;border:0;color:var(--dim);padding:5px 9px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+.seg button.on{background:#2a2f35;color:var(--text)}
+#groups{flex:1;overflow:auto}
+.grp>summary{list-style:none;cursor:pointer;padding:7px 12px;font-weight:600;font-size:13px;display:flex;justify-content:space-between;border-bottom:1px solid #1e2227}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary:hover{background:#1c2025}
+.grp[open]>summary{color:var(--accent)}
+.sub{padding:5px 12px 2px 18px;color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.it{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 22px;cursor:pointer;font-size:13px;border-left:3px solid transparent}
+.it span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it:hover{background:#1f2328}.it.on{background:#262b31;border-left-color:var(--accent)}
+.it .add{opacity:0;background:#2a2f35;border:0;color:var(--text);border-radius:4px;cursor:pointer;width:22px;height:20px;font-size:14px;line-height:18px}
+.it:hover .add{opacity:1}.it.in .add{opacity:1;background:#3b2f1d;color:var(--accent)}
+.pvbar{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;display:flex;gap:10px;align-items:center;background:rgba(14,17,21,.92);border:1px solid var(--accent);border-radius:6px;padding:7px 12px;font-size:12px;white-space:nowrap}
+.pvbar b{color:var(--accent);letter-spacing:1.5px;font-size:11px}
+.stage{position:relative;min-width:0;min-height:0;background:radial-gradient(circle at 50% 40%,#1e2329,#0b0c0f 75%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#cv:active{cursor:grabbing}
+.tb{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.tb>*{pointer-events:auto}
+.tb button,.tb select{background:rgba(27,31,36,.92);border:1px solid var(--line);color:var(--text);padding:5px 9px;border-radius:6px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+.tb button.on{border-color:var(--accent);color:var(--accent)}
+.tb .sp{flex:1}
+.hud{position:absolute;left:12px;bottom:10px;font:12px var(--mono);color:#aeb6bf;background:rgba(11,12,15,.7);padding:6px 9px;border-radius:6px;pointer-events:none}
+.help{position:absolute;right:12px;bottom:10px;font-size:11px;color:#6f7780;pointer-events:none;text-align:right}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(8px,-50%);font:11px var(--mono);color:#ffd7a8;background:rgba(20,16,10,.75);padding:1px 5px;border-radius:4px;white-space:nowrap}
+.intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--dim);gap:8px;text-align:center;padding:30px}
+.intro b{color:var(--text);font-size:18px}
+.card{padding:10px 14px;border-bottom:1px solid var(--line)}
+.card h3{margin:2px 0 8px}
+.part{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:12px}
+.part span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.part small{color:var(--dim);font:11px var(--mono)}
+.bone{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:12px;padding:2px 0;cursor:pointer}
+.bone:hover{color:var(--accent)}
+.bone small{font:11px var(--mono);color:var(--dim)}
+.scene .row{justify-content:space-between;font-size:12px;padding:2px 0}
+.scene button{background:none;border:0;color:var(--dim);cursor:pointer}
+.full{width:100%}
+.spin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--dim);display:none}
+.agentBox{padding:10px 12px;border-bottom:1px solid var(--line)}
+.agentBox .seg{margin:8px 0 6px}.agentBox .seg button{flex:1;padding:7px 9px}
+.slot{display:grid;grid-template-columns:74px 1fr 24px;gap:6px;align-items:center;padding:2px 0;font-size:12px}
+.slot label{color:var(--dim)}.slot select{min-width:0;width:100%;font-size:12px;padding:3px 4px}
+.slot button{background:#22262c;border:1px solid var(--line);color:var(--dim);border-radius:5px;cursor:pointer;height:24px;padding:0;font-size:12px}
+.slot button:hover,.slot button.on{color:var(--accent);border-color:var(--accent)}
+.slotHead{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin:10px 0 4px}
+.src{display:grid;grid-template-columns:22px 1fr;gap:6px;padding:5px 0;border-top:1px solid #20242a;font-size:12px}
+.src:first-child{border-top:0}.src i{font-style:normal;text-align:center}.src small{display:block;color:var(--dim);margin-top:2px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid #0006;margin-right:4px;vertical-align:-3px}
+.wItem{padding:6px 0;border-top:1px solid var(--line)}.wItem:first-of-type{border-top:0}
+.wItem h4{margin:0 0 4px;font-size:13px}.qual{font-size:11px;padding:1px 6px;border-radius:8px;background:#2a2f35;color:var(--dim);margin-left:6px}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>MODEL VIEWER</span></h1><span class="status" id="stat">weapons, wearables and characters in 3D · read-only</span></header>
+<div class="mv">
+  <div class="side">
+    <div class="tabs"><button data-s="0" class="on">Weapons</button><button data-s="1">Wearables</button><button data-s="2">Characters</button></div>
+    <div class="agentBox" id="agentBox" style="display:none">
+      <b>Build an agent</b>
+      <div class="seg"><button data-sex="male">Male agent</button><button data-sex="female">Female agent</button></div>
+      <div class="muted" style="font-size:12px">The real player skeleton and body, with faces, hair and every outfit piece from your game files. Pick pieces on the right.</div>
+      <a class="dt-small" href="/wardrobe" style="display:inline-block;margin-top:8px;text-decoration:none">Wardrobe checklist →</a>
+    </div>
+    <div class="filters">
+      <input type="search" id="q" placeholder="Search models…">
+      <div class="seg" id="gender" style="display:none"><button data-g="" class="on">All</button><button data-g="male">Male</button><button data-g="female">Female</button></div>
+    </div>
+    <div id="groups"><div class="empty">Loading the model list…</div></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="tb">
+      <button data-v="side" title="Look from the side (1)">Side</button>
+      <button data-v="front" title="Look from the front (2)">Front</button>
+      <button data-v="back" title="Look from behind (3)">Back</button>
+      <button data-v="top" title="Look from above (4)">Top</button>
+      <button data-v="three" title="Three-quarter view (5)">¾</button>
+      <button id="fit" title="Frame the model (F)">Frame</button>
+      <span class="sp"></span>
+      <button id="tMesh" class="on" title="Show the model. Switch off to see only the skeleton (M)">Model</button>
+      <button id="tBody" class="on" title="The agent's base body under the clothes" style="display:none">Body</button>
+      <button id="tSkel" title="Skeleton: bones and joints (K)">Skeleton</button>
+      <button id="tNames" title="Bone names on the skeleton (N)">Bone names</button>
+      <button id="tTex" class="on" title="Textures on/off (T)">Texture</button>
+      <button id="tWire" title="Wireframe (W)">Wireframe</button>
+      <button id="tBones" class="on" title="Attach points (B)">Attach points</button>
+      <button id="tGrid" class="on" title="Floor grid, 10 cm squares (G)">Grid</button>
+      <button id="tSpin" title="Turntable (R)">Turntable</button>
+      <button id="shot" title="Save a PNG of the view">Screenshot</button>
+    </div>
+    <div class="hud" id="hud" style="display:none"></div>
+    <div class="help">drag: orbit · right-drag / shift-drag: move · wheel: zoom · double-click: focus point</div>
+    <div class="intro" id="intro"><b>Pick a model on the left, or build an agent</b><span>Weapons: pistols, SMGs, assault rifles, LMGs, marksman and sniper rifles, shotguns, melee, attachments.<br>Wearables: vests, backpacks, gloves, kneepads, holsters, masks, hats, jackets, shirts, pants, boots.<br>Characters: build a male or female agent piece by piece, every NPC faction, early player concepts and the skeletons.</span><span class="muted">Click <b>+</b> next to a wearable to add it to the same scene (they share one body space, so a vest, gloves and boots line up as an outfit).</span></div>
+    <div class="spin" id="spin">Loading…</div>
+    <div class="pvbar" id="pvbar" style="display:none"><b>TEXTURE PREVIEW</b><span id="pvName" class="mono"></span>
+      <div class="seg"><button id="pvNew" class="on">Your version</button><button id="pvOld">Game texture</button></div><span id="pvState" class="muted"></span></div>
+  </div>
+
+  <div class="side">
+    <div class="card" id="agentCard" style="display:none">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0" id="agentTitle">Your agent</h3>
+        <button class="dt-small" id="agentRandom" title="Random clothes (hat, scarf, jacket, shirt, gloves, pants, shoes)">Random</button></div>
+      <div id="agentSlots"></div>
+      <div class="row" style="margin-top:10px;gap:6px">
+        <select id="lookSel" style="flex:1;min-width:0"><option value="">Saved looks…</option></select>
+        <button class="dt-small" id="lookSave" title="Save this look in the open project (only item names are saved)">Save look</button>
+      </div>
+    </div>
+    <div class="card" id="whereCard" style="display:none"><h3>Where to get it</h3><div id="where"></div></div>
+    <div class="card" id="infoCard" style="display:none">
+      <h3>Model</h3>
+      <div id="mTitle" style="font-weight:600;margin-bottom:2px"></div>
+      <div class="mono muted" id="mPath" style="word-break:break-all;font-size:11px"></div>
+      <div class="kv" id="mKv" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px">
+        <label class="muted" style="font-size:12px">Detail</label>
+        <select id="lod" style="flex:1"></select>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label class="muted" style="font-size:12px">Texture</label>
+        <select id="tex" style="flex:1;min-width:0"></select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="dt-small" id="toStudio" title="Open this texture in the Texture Studio to make your own version">Edit texture in Texture Studio</button>
+        <button class="dt-small" id="copyPath">Copy path</button>
+      </div>
+    </div>
+    <div class="card scene" id="sceneCard" style="display:none"><h3>In the scene</h3><div id="scene"></div></div>
+    <div class="card" id="partsCard" style="display:none"><h3>Parts</h3><div id="parts"></div></div>
+    <div class="card" id="bonesCard" style="display:none">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:2px 0">Attach points</h3>
+        <label class="muted" style="font-size:12px"><input type="checkbox" id="allBones"> all bones</label></div>
+      <p class="muted" style="font-size:11px;margin:4px 0 8px">Positions in cm from the model's origin (x right, y up, z forward). Click one to centre the view on it.</p>
+      <div id="bones"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/common.js"></script>
+<script src="/static/dds.js"></script>
+<script>
+// ---------------------------------------------------------------- catalog
+let CAT = null, SEC = 0, GENDER = '', SCENE = [], SEL = null, CHARS = null, OUT = null, AGENT = null;
+const MAX_TEX = 1024;
+async function loadCatalog() {
+  try { CAT = await api('/api/models/catalog'); }
+  catch (e) { $('#groups').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  $('#stat').textContent = `${fmt(CAT.total)} weapon and wearable models, plus agents, NPCs and skeletons · read-only`;
+  renderList();
+}
+function charSections() {
+  if (!CHARS) return {groups: []};
+  const g = CHARS.npcs.map(f => ({title: 'NPCs · ' + f.title, items: f.items.map(i => Object.assign({sub: ''}, i))}));
+  g.push({title: 'Player concepts', items: CHARS.concepts.map(i => Object.assign({sub: ''}, i))});
+  g.push({title: 'Skeletons', items: CHARS.skeletons.map(i => Object.assign({sub: ''}, i))});
+  return {groups: g.map(x => Object.assign(x, {count: x.items.length}))};
+}
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase();
+  if (SEC === 2 && !CHARS) { $('#groups').innerHTML = '<div class="empty">Loading characters…</div>'; loadChars(); return; }
+  const sec = SEC === 2 ? charSections() : CAT.sections[SEC];
+  $('#gender').style.display = SEC === 1 ? '' : 'none';
+  $('#agentBox').style.display = SEC === 2 ? '' : 'none';
+  $$('#agentBox [data-sex]').forEach(b => b.classList.toggle('on', !!AGENT && AGENT.sex === b.dataset.sex));
+  const html = sec.groups.map(g => {
+    const items = g.items.filter(it => (!q || it.label.toLowerCase().includes(q) || it.name.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q)) && (!GENDER || !it.gender || it.gender === GENDER));
+    if (!items.length) return '';
+    let last = null, rows = '';
+    items.forEach(it => {
+      if (it.sub !== last) { rows += `<div class="sub">${esc(it.sub || '')}</div>`; last = it.sub; }
+      const inScene = SCENE.some(m => m.name === it.name);
+      rows += `<div class="it${SEL === it.name ? ' on' : ''}${inScene ? ' in' : ''}" data-n="${esc(it.name)}" title="${esc(it.name)}"><span>${esc(it.label)}</span>${SEC === 2 ? '' : `<button class="add" title="${inScene ? 'Remove from the scene' : 'Add to the scene (keep what is shown)'}">${inScene ? '−' : '+'}</button>`}</div>`;
+    });
+    return `<details class="grp"${q && items.length < 80 || sec.groups.length < 3 ? ' open' : ''} data-g="${esc(g.title)}"><summary><span>${esc(g.title)}</span><span class="muted">${items.length}</span></summary>${rows}</details>`;
+  }).join('');
+  $('#groups').innerHTML = html || '<div class="empty">Nothing matches.</div>';
+  $$('#groups .it').forEach(d => {
+    d.onclick = e => {
+      if (e.target.classList.contains('add')) { toggleScene(d.dataset.n); return; }
+      if (SEC === 2) endAgent();
+      openModel(d.dataset.n, false);
+    };
+  });
+  OPEN.forEach(t => { const g = document.querySelector(`#groups details[data-g="${CSS.escape(t)}"]`); if (g) g.open = true; });
+  $$('#groups details').forEach(dt => dt.ontoggle = () => { dt.open ? OPEN.add(dt.dataset.g) : OPEN.delete(dt.dataset.g); });
+}
+const OPEN = new Set(['Pistols']);
+$$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); SEC = +b.dataset.s; renderList(); });
+async function loadChars() {
+  if (loadChars.busy) return; loadChars.busy = true;
+  try { CHARS = await api('/api/models/characters'); } catch (e) { $('#groups').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; } finally { loadChars.busy = false; }
+  renderList();
+}
+async function loadOutfits() {
+  if (OUT) return OUT;
+  if (!loadOutfits.p) loadOutfits.p = api('/api/models/outfits').then(d => {
+    OUT = d; OUT.byId = {}; OUT.byModel = {};
+    d.items.forEach(it => { OUT.byId[it.id.toLowerCase()] = it; Object.values(it.models).forEach(m => (OUT.byModel[m.model] = OUT.byModel[m.model] || []).push(it)); });
+    return OUT;
+  }).catch(e => { loadOutfits.p = null; throw e; });
+  return loadOutfits.p;
+}
+$$('#gender button').forEach(b => b.onclick = () => { $$('#gender button').forEach(x => x.classList.toggle('on', x === b)); GENDER = b.dataset.g; renderList(); });
+$('#q').oninput = () => renderList();
+
+// ---------------------------------------------------------------- models in the scene
+function b64(s, T) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+
+async function fetchModel(name, lod) {
+  $('#spin').style.display = 'block';
+  try { return await api('/api/models/mesh?' + new URLSearchParams({name, lod: lod || 0})); }
+  finally { $('#spin').style.display = 'none'; }
+}
+async function openModel(name, add) {
+  let m;
+  try { m = await fetchModel(name, 0); } catch (e) { DT.toast(e.message, true); return; }
+  if (!add) { endAgent(); SCENE.forEach(disposeModel); SCENE = []; }
+  const isWear = CAT && CAT.sections[1].groups.some(g => g.items.some(i => i.name === name));
+  const sec = isWear ? 1 : name.includes('[characters]') ? 2 : 0;
+  if (sec !== SEC) { SEC = sec; $$('.tabs button').forEach(x => x.classList.toggle('on', +x.dataset.s === SEC)); }
+  const grp = ((SEC === 2 ? charSections() : CAT && CAT.sections[SEC]) || {groups: []}).groups.find(g => g.items.some(i => i.name === name));
+  if (grp) OPEN.add(grp.title);
+  m.lodSel = 0; m.texSel = /\[generic\]|skeleton/.test(name) && !name.includes('[heads]') ? '' : (m.textures[0] || '');
+  SCENE.push(m); buildGL(m); SEL = name;
+  await Promise.all([setTexture(m, m.texSel), setPartTextures(m)]);
+  $('#intro').style.display = 'none';
+  renderList(); showInfo(); frame(true);
+}
+function toggleScene(name) {
+  const i = SCENE.findIndex(m => m.name === name);
+  if (i >= 0) { disposeModel(SCENE[i]); SCENE.splice(i, 1); if (SEL === name) SEL = SCENE.length ? SCENE[SCENE.length - 1].name : null; renderList(); showInfo(); if (!SCENE.length) $('#intro').style.display = ''; draw(); return; }
+  openModel(name, true);
+}
+const cur = () => SCENE.find(m => m.name === SEL);
+
+// ---------------------------------------------------------------- agent builder
+const CLOTHES = ['Hat', 'Mask', 'Scarf', 'Jacket', 'Shirt', 'Gloves', 'Pants', 'Shoes'];
+const GEAR = ['Vest', 'Backpack', 'Kneepads', 'Holster'];
+const SOURCE_ICON = {commendation: '✦', start: '◆', set: '▣', store: '¤', cache: '◈', reward: '★', collectible: '◎', assignment: '☑', craft: '⚒', loot: '⚄', vendor: '⌂', item: '▢', other: '·'};
+function headsOf(sex) { return CHARS.heads[sex] || []; }
+function startingLook(sex) {
+  // the look the game itself uses on the character screen (global_character_settings), then the starting gear
+  const L = {sex, face: 0, hair: 2, beard: 0, acc: '', slots: Object.assign({}, (OUT.defaults || {})[sex] || {})};
+  OUT.items.filter(it => it.tags.includes('Starting_Gear') && it.models[sex] && it.slot_label !== 'Mask').forEach(it => { if (!L.slots[it.slot_label]) L.slots[it.slot_label] = it.id; });
+  return L;
+}
+async function buildAgent(sex, look) {
+  $('#spin').style.display = 'block'; $('#spin').textContent = OUT ? 'Loading…' : 'Reading outfit items from your game files (first time only, about 20 seconds)…';
+  try { if (!CHARS) CHARS = await api('/api/models/characters'); await loadOutfits(); }
+  catch (e) { DT.toast(e.message, true); $('#spin').style.display = 'none'; return; }
+  $('#spin').textContent = 'Loading…';
+  SCENE.forEach(disposeModel); SCENE = []; SEL = null;
+  AGENT = look ? Object.assign({slots: {}}, JSON.parse(JSON.stringify(look)), {sex}) : startingLook(sex);
+  $('#tBody').style.display = '';
+  if (T.bones) $('#tBones').click();     // attach points clutter a whole character
+  const jobs = [setPiece('body', CHARS.body[sex], {noTex: true})];
+  jobs.push(applyHead());
+  CLOTHES.concat(GEAR).forEach(sl => jobs.push(applySlot(sl, true)));
+  await Promise.all(jobs);
+  placeAttached();
+  $('#spin').style.display = 'none';
+  $('#intro').style.display = 'none';
+  coverage(); renderAgent(); renderList(); showInfo(); frame(true);
+}
+function endAgent() {
+  if (!AGENT) return;
+  AGENT = null; $('#tBody').style.display = 'none'; $('#agentCard').style.display = 'none';
+  SCENE.forEach(disposeModel); SCENE = [];
+}
+async function setPiece(role, name, opt) {
+  opt = opt || {};
+  const old = SCENE.find(m => m.role === role);
+  if (old && old.name === name && old.item === opt.item) return old;
+  if (old) { disposeModel(old); SCENE.splice(SCENE.indexOf(old), 1); }
+  if (!name) { draw(); return null; }
+  let m;
+  try { m = await api('/api/models/mesh?' + new URLSearchParams({name, lod: 0})); } catch (e) { DT.toast(role + ': ' + e.message, true); return null; }
+  if (!AGENT) return null;                       // the agent was closed while loading
+  const dup = SCENE.find(x => x.role === role); if (dup) { disposeModel(dup); SCENE.splice(SCENE.indexOf(dup), 1); }
+  m.role = role; m.item = opt.item || null; m.lodSel = 0;
+  m.noCut = role === 'head';
+  const cy = m.parts.length ? (Math.min(...m.parts.map(p => p.bbox[0][1])) + Math.max(...m.parts.map(p => p.bbox[1][1]))) / 2 : 1;
+  m.attach = ['Mask', 'acc', 'Hat'].includes(role) && cy < 0.6 ? attachJoint(role, name) : null;
+  m.texSel = opt.noTex ? '' : (opt.tex || m.textures[0] || '');
+  if (opt.label) m.label = opt.label;
+  SCENE.push(m); buildGL(m);
+  await Promise.all([setTexture(m, m.texSel), setPartTextures(m), setMask(m, opt.mask, opt.palette)]);
+  return m;
+}
+function attachJoint(role, name) {
+  // pieces made relative to the head go on the head's own attach joints, as in the game
+  if (role === 'acc') {
+    const k = (CHARS.accessories.find(a => a.name === name) || {}).kind;
+    return {Glasses: 'Glasses_Offset', Earrings: 'Ear_Left_Ring_Offset', 'Nose ring': 'Nose_Ring_Offset', 'Brow piercing': 'Brow_Left_Ring_Offset', 'Lip piercing': 'Chin_Ring_Offset'}[k] || 'Head';
+  }
+  return {Mask: 'Gas_Mask_Offset', Hat: 'Hat_Offset'}[role] || 'Head';
+}
+function placeAttached() {
+  const head = SCENE.find(m => m.role === 'head'), body = SCENE.find(m => m.role === 'body');
+  SCENE.forEach(m => {
+    if (!m.attach) { m.off = null; return; }
+    const b = (head && head.bones.find(x => x.name === m.attach)) || (body && body.bones.find(x => x.name === 'Head'));
+    m.off = b && b.pos ? b.pos.slice() : null;
+  });
+}
+function hairChoice() {
+  const h = headsOf(AGENT.sex)[AGENT.face]; if (!h || !AGENT.hair) return null;
+  const want = 'Hair ' + AGENT.hair, hat = !!AGENT.slots.Hat;
+  return h.hair.find(x => x.label === want + (hat ? ' (under a hat)' : '')) || h.hair.find(x => x.label === want);
+}
+async function applyHead() {
+  const h = headsOf(AGENT.sex)[AGENT.face];
+  const hr = hairChoice(), bd = h && AGENT.beard ? h.beards[AGENT.beard - 1] : null;
+  await Promise.all([
+    setPiece('head', h && h.name, {label: h && h.label}),
+    setPiece('hair', hr && hr.name, {label: hr && hr.label}),
+    setPiece('beard', bd && bd.name, {label: bd && bd.label}),
+    setPiece('acc', AGENT.acc || null, {}),
+  ]);
+  placeAttached();
+}
+async function applySlot(slot, quiet) {
+  const it = AGENT.slots[slot] ? OUT.byId[AGENT.slots[slot].toLowerCase()] : null;
+  const mm = it && (it.models[AGENT.sex] || null);
+  await setPiece(slot, mm && mm.model, {item: it ? it.id : null, tex: mm && mm.tex, mask: mm && mm.mask, palette: it && it.palette, label: it ? it.name : slot});
+  placeAttached();
+  if (!quiet) { coverage(); renderAgent(); showInfo(); draw(); }
+}
+function coverage() {
+  // a shirt under a jacket shows only its collar and cuffs part
+  const shirt = SCENE.find(m => m.role === 'Shirt'), jacket = SCENE.some(m => m.role === 'Jacket');
+  if (shirt) shirt.parts.forEach(p => { if (/fully_visible/i.test(p.name)) p.hidden = jacket; else if (/partially_visible/i.test(p.name)) p.hidden = !jacket; });
+}
+function itemOptions(slot) {
+  const list = OUT.items.filter(it => it.slot_label === slot && it.models[AGENT.sex]);
+  const seen = {};
+  return list.map(it => { const n = it.name + (seen[it.name] ? ' (' + (++seen[it.name]) + ')' : ''); seen[it.name] = seen[it.name] || 1; return [it.id, n]; });
+}
+function renderAgent() {
+  if (!AGENT) { $('#agentCard').style.display = 'none'; return; }
+  $('#agentCard').style.display = '';
+  $('#agentTitle').textContent = (AGENT.sex === 'male' ? 'Male' : 'Female') + ' agent';
+  const heads = headsOf(AGENT.sex), h = heads[AGENT.face] || {hair: [], beards: []};
+  const opt = (v, t, sel) => `<option value="${esc(String(v))}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
+  const hairNums = [...new Set(h.hair.map(x => +x.label.match(/\d+/)[0]))];
+  let html = `<div class="slotHead">Head</div>
+    <div class="slot"><label>Face</label><select data-k="face">${heads.map((x, i) => opt(i, x.label, AGENT.face)).join('')}</select><span></span></div>
+    <div class="slot"><label>Hair</label><select data-k="hair">${opt(0, 'None', AGENT.hair)}${hairNums.map(n => opt(n, 'Hair ' + n, AGENT.hair)).join('')}</select><span></span></div>`;
+  if (h.beards.length) html += `<div class="slot"><label>Beard</label><select data-k="beard">${opt(0, 'None', AGENT.beard)}${h.beards.map((b, i) => opt(i + 1, b.label, AGENT.beard)).join('')}</select><span></span></div>`;
+  html += `<div class="slot"><label>Extras</label><select data-k="acc">${opt('', 'None', AGENT.acc)}${CHARS.accessories.map(a => opt(a.name, a.label, AGENT.acc)).join('')}</select><span></span></div>`;
+  [['Clothes', CLOTHES], ['Gear (how it looks)', GEAR]].forEach(([title, slots]) => {
+    html += `<div class="slotHead">${title}</div>`;
+    slots.forEach(sl => {
+      const o = itemOptions(sl); if (!o.length) return;
+      html += `<div class="slot"><label>${sl}</label><select data-slot="${sl}">${opt('', 'None', AGENT.slots[sl] || '')}${o.map(([id, n]) => opt(id, n, AGENT.slots[sl] || '')).join('')}</select><button data-w="${sl}" title="Where to get it" ${AGENT.slots[sl] ? '' : 'disabled'}>?</button></div>`;
+    });
+  });
+  $('#agentSlots').innerHTML = html;
+  $$('#agentSlots select[data-k]').forEach(sel => sel.onchange = async () => {
+    const k = sel.dataset.k; AGENT[k] = k === 'acc' ? sel.value : +sel.value;
+    if (k === 'face') { const nh = headsOf(AGENT.sex)[AGENT.face]; if (AGENT.beard > nh.beards.length) AGENT.beard = 0; }
+    await applyHead(); renderAgent(); showInfo(); draw();
+  });
+  $$('#agentSlots select[data-slot]').forEach(sel => sel.onchange = async () => {
+    const sl = sel.dataset.slot; AGENT.slots[sl] = sel.value;
+    await applySlot(sl);
+    if (sl === 'Hat') await applyHead();
+    const m = SCENE.find(x => x.role === sl); if (m) SEL = m.name;
+    showWhere(sel.value ? [OUT.byId[sel.value.toLowerCase()]] : []); showInfo(); draw();
+  });
+  $$('#agentSlots button[data-w]').forEach(b => b.onclick = () => { const id = AGENT.slots[b.dataset.w]; if (id) { showWhere([OUT.byId[id.toLowerCase()]]); const m = SCENE.find(x => x.role === b.dataset.w); if (m) { SEL = m.name; showInfo(); } $('#whereCard').scrollIntoView({behavior: 'smooth', block: 'nearest'}); } });
+}
+$$('#agentBox [data-sex]').forEach(b => b.onclick = () => buildAgent(b.dataset.sex));
+$('#agentRandom').onclick = async () => {
+  if (!AGENT) return;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  for (const sl of ['Hat', 'Scarf', 'Jacket', 'Shirt', 'Gloves', 'Pants', 'Shoes']) {
+    const o = itemOptions(sl); if (!o.length) continue;
+    AGENT.slots[sl] = (sl === 'Hat' || sl === 'Scarf') && Math.random() < 0.45 ? '' : pick(o)[0];
+  }
+  await Promise.all(['Hat', 'Scarf', 'Jacket', 'Shirt', 'Gloves', 'Pants', 'Shoes'].map(sl => applySlot(sl, true)));
+  await applyHead(); coverage(); renderAgent(); showWhere([]); showInfo(); draw();
+};
+async function refreshLooks() {
+  try { const pr = await api('/api/project'); LOOKS = pr.looks || {}; } catch (e) { LOOKS = {}; }
+  $('#lookSel').innerHTML = '<option value="">Saved looks…</option>' + Object.keys(LOOKS).sort().map(n => `<option value="${esc(n)}">${esc(n)} (${LOOKS[n].sex})</option>`).join('');
+}
+let LOOKS = {};
+$('#lookSave').onclick = async () => {
+  if (!AGENT) return;
+  const name = prompt('Name for this look:', 'My agent'); if (!name || !name.trim()) return;
+  const value = {sex: AGENT.sex, face: AGENT.face, hair: AGENT.hair, beard: AGENT.beard, acc: AGENT.acc, slots: AGENT.slots,
+    items: Object.fromEntries(Object.entries(AGENT.slots).filter(([, v]) => v).map(([k, v]) => [k, OUT.byId[v.toLowerCase()].name]))};
+  try { await api('/api/project/named', {section: 'looks', name: name.trim(), value}); DT.toast('Look saved in the project'); refreshLooks(); }
+  catch (e) { DT.toast(e.message, true); }
+};
+$('#lookSel').onchange = () => { const L = LOOKS[$('#lookSel').value]; if (L) buildAgent(L.sex, L); };
+
+// ---------------------------------------------------------------- where to get it
+function showWhere(items) {
+  items = (items || []).filter(Boolean);
+  $('#whereCard').style.display = items.length ? '' : 'none';
+  if (!items.length) return;
+  $('#where').innerHTML = items.map(it => {
+    const sw = it.palette ? `<div style="margin:4px 0">${[...new Set(it.palette)].map(c => `<span class="sw" style="background:${esc(c)}" title="${esc(c)}"></span>`).join('')}<span class="muted" style="font-size:11px">colours from the game</span></div>` : '';
+    const src = it.sources.length ? it.sources.map(x => `<div class="src"><i title="${esc(x.kind)}">${SOURCE_ICON[x.kind] || '·'}</i><div>${esc(x.text)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</div></div>`).join('')
+      : '<div class="muted" style="font-size:12px">No source found in the game files. It may be unused, or come from an event or reward that is not in the files.</div>';
+    const q = encodeURIComponent('"' + it.name + '" The Division');
+    return `<div class="wItem"><h4>${esc(it.name)}<span class="qual">${esc(it.slot_label)}${it.survival ? ' · Survival' : ''}</span></h4>
+      ${it.desc ? `<div class="muted" style="font-size:12px;font-style:italic;margin-bottom:4px">${esc(it.desc)}</div>` : ''}${sw}${src}
+      <div class="row" style="margin-top:6px"><a class="dt-small" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent)">Search the web ↗</a><span class="muted mono" style="font-size:11px;margin-left:auto">${esc(it.id)}</span></div></div>`;
+  }).join('');
+}
+async function showWhereForModel(m) {
+  if (!m || AGENT || !m.name.includes('[assets]')) { if (!AGENT) showWhere([]); return; }
+  try { await loadOutfits(); } catch (e) { return; }
+  if (cur() !== m) return;
+  const list = OUT.byModel[m.name] || [];
+  showWhere(list.slice(0, 12));
+  if (list.length > 12) $('#where').insertAdjacentHTML('beforeend', `<div class="muted" style="font-size:12px;padding-top:6px">and ${list.length - 12} more items use this model</div>`);
+}
+const cm = v => (v * 100).toFixed(1);
+
+function showInfo() {
+  const m = cur();
+  renderAgent();
+  if (!AGENT) showWhereForModel(m);
+  ['#infoCard', '#partsCard', '#bonesCard'].forEach(s => $(s).style.display = m ? '' : 'none');
+  $('#sceneCard').style.display = SCENE.length > 1 ? '' : 'none';
+  $('#scene').innerHTML = SCENE.map(x => `<div class="row"><a href="#" data-n="${esc(x.name)}" style="color:${x.name === SEL ? 'var(--accent)' : 'var(--text)'};text-decoration:none">${esc(x.label)}</a><button data-r="${esc(x.name)}" title="Remove">✕</button></div>`).join('');
+  $$('#scene a').forEach(a => a.onclick = e => { e.preventDefault(); SEL = a.dataset.n; renderList(); showInfo(); });
+  $$('#scene button').forEach(b => b.onclick = () => toggleScene(b.dataset.r));
+  if (!m) { $('#hud').style.display = 'none'; return; }
+  $('#mTitle').textContent = m.label + (m.role && AGENT ? '  ·  ' + ({body: 'base body', head: 'face', hair: 'hair', beard: 'beard', acc: 'extra'}[m.role] || m.role) : '');
+  $('#mPath').textContent = m.name;
+  const bb = bounds([m]), size = [0, 1, 2].map(i => bb.max[i] - bb.min[i]);
+  const tv = m.parts.reduce((a, p) => a + p.vertices, 0), tt = m.parts.reduce((a, p) => a + p.triangles, 0);
+  $('#mKv').innerHTML = `<b>Size</b><span>${cm(size[0])} × ${cm(size[1])} × ${cm(size[2])} cm</span><b>Parts</b><span>${m.parts.length}</span><b>Triangles</b><span>${fmt(tt)}</span><b>Vertices</b><span>${fmt(tv)}</span><b>Bones</b><span>${m.bones.length}</span>`;
+  $('#lod').innerHTML = Array.from({length: m.lod_count}, (_, i) => `<option value="${i}" ${i === m.lodSel ? 'selected' : ''}>${i === 0 ? 'Highest in file' : 'Level ' + i + (i === m.lod_count - 1 ? ' (lowest)' : '')}</option>`).join('');
+  $('#tex').innerHTML = `<option value="">No texture (clay)</option>` + m.textures.map(t => `<option value="${esc(t)}" ${t === m.texSel ? 'selected' : ''} title="${esc(t)}">${esc(t.split('/').slice(-2).join('/'))}</option>`).join('');
+  $('#toStudio').disabled = !m.texSel;
+  $('#parts').innerHTML = m.parts.map((p, i) => `<label class="part" title="${esc(p.name)}"><input type="checkbox" data-i="${i}" ${p.hidden ? '' : 'checked'}><span>${esc(p.name)}</span><small>${fmt(p.triangles)} tris</small></label>`).join('');
+  $$('#parts input').forEach(c => c.onchange = () => { m.parts[+c.dataset.i].hidden = !c.checked; draw(); });
+  renderBones();
+  hud();
+}
+function renderBones() {
+  const m = cur(); if (!m) return;
+  const all = $('#allBones').checked;
+  const list = m.bones.map((b, i) => Object.assign({i}, b)).filter(b => b.pos && (all || b.attach));
+  $('#bones').innerHTML = list.length ? list.map(b => `<div class="bone" data-i="${b.i}"><span>${esc(b.name)}</span><small>${cm(b.pos[0])}, ${cm(b.pos[1])}, ${cm(b.pos[2])}</small></div>`).join('')
+    : '<span class="muted" style="font-size:12px">No attach points in this model.</span>';
+  $$('#bones .bone').forEach(d => d.onclick = () => { const b = m.bones[+d.dataset.i]; CAM.target = b.pos.slice(); draw(); });
+  draw();
+}
+$('#allBones').onchange = renderBones;
+function hud() {
+  const vis = SCENE.reduce((a, m) => a + m.parts.filter(p => !p.hidden).reduce((s, p) => s + p.triangles, 0), 0);
+  $('#hud').style.display = SCENE.length ? '' : 'none';
+  $('#hud').textContent = `${SCENE.length} model${SCENE.length > 1 ? 's' : ''} · ${fmt(vis)} triangles · camera ${cm(CAM.dist)} cm away`;
+}
+$('#lod').onchange = async () => {
+  const m = cur(), lv = +$('#lod').value;
+  let n; try { n = await fetchModel(m.name, lv); } catch (e) { return DT.toast(e.message, true); }
+  const hidden = m.parts.map(p => p.hidden);
+  disposeModel(m); Object.assign(m, n, {lodSel: lv}); m.parts.forEach((p, i) => p.hidden = hidden[i]);
+  buildGL(m); await Promise.all([setTexture(m, m.texSel), setPartTextures(m), setMask(m, m.maskName, m.palette)]); coverage(); showInfo(); draw();
+};
+$('#tex').onchange = async () => { const m = cur(); await setTexture(m, $('#tex').value); showInfo(); draw(); };
+$('#toStudio').onclick = () => { const m = cur(); if (m && m.texSel) window.open('/studio?' + new URLSearchParams({target: m.texSel, model: m.name}), '_blank'); };
+$('#copyPath').onclick = async () => { try { await navigator.clipboard.writeText(cur().name); DT.toast('Path copied'); } catch (e) { DT.toast(cur().name); } };
+
+// ---------------------------------------------------------------- WebGL
+const cv = $('#cv');
+const gl = cv.getContext('webgl', {antialias: true, preserveDrawingBuffer: true, alpha: false});
+if (!gl) $('#intro').innerHTML = DT.embedded
+  ? '<b>3D needs WebGL</b><span>The 3D view could not start inside the app on this PC (graphics driver). Press ↗ at the top right to open the Model Viewer in your browser.</span>'
+  : '<b>3D needs WebGL</b><span>Your browser has WebGL switched off. Turn on hardware acceleration in its settings, or use Edge or Chrome.</span>';
+const U32 = gl && gl.getExtension('OES_element_index_uint');
+const AN = gl && (gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic'));
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function program(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); return p; }
+const P = gl && program(`
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv;
+uniform mat4 uMvp; uniform vec3 uOff; varying vec3 vN; varying vec2 vUv; varying vec3 vP;
+void main(){ vN = aNrm; vUv = aUv; vP = aPos + uOff; gl_Position = uMvp * vec4(aPos + uOff, 1.0); }`, `
+precision mediump float;
+varying vec3 vN; varying vec2 vUv; varying vec3 vP;
+uniform sampler2D uTex; uniform float uUseTex; uniform vec3 uColor; uniform vec3 uEye; uniform float uFlat; uniform float uCut;
+uniform float uClipY;
+uniform sampler2D uMask; uniform float uUseMask; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
+vec3 ov(vec3 a, vec3 b){ return mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a)); }
+void main(){
+  if (vP.y > uClipY) discard;
+  vec4 base = uUseTex > 0.5 ? texture2D(uTex, vUv) : vec4(uColor, 1.0);
+  if (uUseTex > 0.5 && uCut > 0.5 && base.a < 0.35) discard;
+  if (uUseMask > 0.5) {
+    // the game's "3 colour overlay": the colour mask's red, green and blue mark where palette colours 1-3 go
+    vec3 k = texture2D(uMask, vUv).rgb, c = base.rgb;
+    c = mix(c, ov(c, uC1), k.r); c = mix(c, ov(c, uC2), k.g); c = mix(c, ov(c, uC3), k.b);
+    base.rgb = c;
+  }
+  vec3 n = normalize(vN);
+  vec3 v = normalize(uEye - vP);
+  if (dot(n, v) < 0.0) n = -n;
+  vec3 l1 = normalize(vec3(0.45, 0.8, 0.55)), l2 = normalize(vec3(-0.6, 0.25, -0.7));
+  float d = max(dot(n, l1), 0.0) * 0.75 + max(dot(n, l2), 0.0) * 0.3 + 0.28 + 0.12 * n.y;
+  float s = pow(max(dot(reflect(-l1, n), v), 0.0), 24.0) * 0.18;
+  gl_FragColor = vec4(mix(base.rgb * d + s, base.rgb, uFlat), 1.0);
+}`);
+const PL = gl && program(`attribute vec3 aPos; uniform mat4 uMvp; uniform float uSize; uniform vec3 uOff; void main(){ gl_Position = uMvp * vec4(aPos + uOff,1.0); gl_PointSize = uSize; }`,
+  `precision mediump float; uniform vec4 uC; void main(){ gl_FragColor = uC; }`);
+
+function buildGL(m) {
+  m.parts.forEach(p => {
+    const pos = b64(p.pos, Float32Array), idx = b64(p.idx, Uint32Array);
+    const nrm = p.nrm ? b64(p.nrm, Float32Array) : flatNormals(pos, idx);
+    const uv = p.uv ? b64(p.uv, Float32Array) : new Float32Array(pos.length / 3 * 2);
+    p._pos = pos;
+    p.vb = buf(gl.ARRAY_BUFFER, pos); p.nb = buf(gl.ARRAY_BUFFER, nrm); p.tb = buf(gl.ARRAY_BUFFER, uv);
+    const big = pos.length / 3 > 65535;
+    p.ib = buf(gl.ELEMENT_ARRAY_BUFFER, big && U32 ? idx : new Uint16Array(idx)); p.itype = big && U32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT; p.icount = idx.length;
+    const e = new Set(), lines = [];
+    for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a * 1e7 + b : b * 1e7 + a; if (!e.has(key)) { e.add(key); lines.push(a, b); } }
+    p.lb = buf(gl.ELEMENT_ARRAY_BUFFER, big && U32 ? new Uint32Array(lines) : new Uint16Array(lines)); p.lcount = lines.length;
+    delete p.pos; delete p.nrm; delete p.uv; delete p.idx;
+  });
+  const pts = []; m.bones.forEach(b => { if (b.pos) pts.push(...b.pos); });
+  m.bonePts = buf(gl.ARRAY_BUFFER, new Float32Array(pts));
+  const ln = []; m.bones.forEach(b => { if (b.parent >= 0 && b.pos && m.bones[b.parent].pos) ln.push(...m.bones[b.parent].pos, ...b.pos); });
+  m.boneLines = buf(gl.ARRAY_BUFFER, new Float32Array(ln)); m.boneLineCount = ln.length / 3;
+  // skeleton layer: real joints only (no markers, cameras or helper points at the origin)
+  const ok = b => b && b.pos && b.skel && !(b.parent < 0 && Math.hypot(...b.pos) < 1e-4 && !/hips|root|pelvis/i.test(b.name));
+  const sl = [], sp = [];
+  m.bones.forEach(b => { if (!ok(b)) return; sp.push(...b.pos); if (b.parent >= 0 && ok(m.bones[b.parent])) sl.push(...m.bones[b.parent].pos, ...b.pos); });
+  m.skelLines = buf(gl.ARRAY_BUFFER, new Float32Array(sl)); m.skelLineCount = sl.length / 3;
+  m.skelPts = buf(gl.ARRAY_BUFFER, new Float32Array(sp)); m.skelPtCount = sp.length / 3;
+  m.skelNamed = m.bones.filter(b => ok(b) && !/thumb|index|middle|ring|pinky|twist|inhand|_joint$|hik$/i.test(b.name));
+}
+function buf(t, data) { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, data, gl.STATIC_DRAW); return b; }
+function flatNormals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    [a, b, c].forEach(o => { n[o] += x; n[o + 1] += y; n[o + 2] += z; });
+  }
+  return n;
+}
+function disposeModel(m) {
+  (m.parts || []).forEach(p => ['vb', 'nb', 'tb', 'ib', 'lb'].forEach(k => p[k] && gl.deleteBuffer(p[k])));
+  ['bonePts', 'boneLines', 'skelLines', 'skelPts'].forEach(k => m[k] && gl.deleteBuffer(m[k]));
+  if (m.glTex) gl.deleteTexture(m.glTex); m.glTex = null;
+  (m.partTex || []).forEach(t => t && gl.deleteTexture(t)); m.partTex = [];
+  if (m.maskTex) gl.deleteTexture(m.maskTex); m.maskTex = null;
+}
+async function setTexture(m, name) {
+  m.texSel = name;
+  if (m.glTex) { gl.deleteTexture(m.glTex); m.glTex = null; }
+  if (!name) { draw(); return; }
+  try { m.glTex = await glTexture(name); } catch (e) { DT.toast('Texture: ' + e.message, true); }
+  draw();
+}
+async function setPartTextures(m) {
+  (m.partTex || []).forEach(t => t && gl.deleteTexture(t)); m.partTex = [];
+  const names = [...new Set(m.parts.map(p => p.tex).filter(Boolean))];
+  if (!names.length) return;
+  const map = {};
+  await Promise.all(names.map(async n => { try { map[n] = await glTexture(n); } catch (e) { map[n] = null; } }));
+  m.parts.forEach(p => p.glTex = p.tex ? map[p.tex] : null);
+  m.partTex = Object.values(map); draw();
+}
+async function setMask(m, name, palette) {
+  if (m.maskTex) { gl.deleteTexture(m.maskTex); m.maskTex = null; }
+  m.maskName = name || null; m.palette = palette || null;
+  if (!name || !palette) return;
+  try { m.maskTex = await glTexture(name); } catch (e) { m.maskTex = null; }
+  m.pal = [0, 1, 2].map(i => { const h = (palette[i] || palette[0]).replace('#', ''); return [0, 2, 4].map(k => parseInt(h.substr(k, 2), 16) / 255); });
+  draw();
+}
+// live preview from the Texture Studio: its current version of one texture replaces the game's in this view
+let PREVIEW = null;     // {target, ver, mode: 'new' | 'old'}
+function usesPreview(name) { return PREVIEW && name === PREVIEW.target && PREVIEW.mode === 'new' && PREVIEW.ver > 0; }
+async function glTexture(name) {
+  {
+    const r = await fetch(usesPreview(name) ? '/api/mods/preview?' + new URLSearchParams({target: name, v: PREVIEW.ver})
+                                            : '/api/tex/data?' + new URLSearchParams({name, max: MAX_TEX}));
+    if (!r.ok) throw new Error('texture not found');
+    const ab = await r.arrayBuffer(), info = DDS.parse(ab);
+    let mip = 0; while (info.levels[mip + 1] && Math.max(info.levels[mip].width, info.levels[mip].height) > MAX_TEX) mip++;
+    const L = info.levels[mip], px = DDS.decode(ab, info, mip);
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, L.width, L.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+    const pot = !(L.width & (L.width - 1)) && !(L.height & (L.height - 1));
+    if (pot) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    else { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); ['TEXTURE_WRAP_S', 'TEXTURE_WRAP_T'].forEach(k => gl.texParameteri(gl.TEXTURE_2D, gl[k], gl.CLAMP_TO_EDGE)); }
+    if (AN) gl.texParameterf(gl.TEXTURE_2D, AN.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    return t;
+  }
+}
+
+async function reloadPreviewTextures() {
+  for (const m of SCENE) {
+    if (m.texSel === PREVIEW.target) await setTexture(m, m.texSel);
+    if ((m.parts || []).some(p => p.tex === PREVIEW.target)) await setPartTextures(m);
+  }
+}
+async function startPreview(target) {
+  PREVIEW = {target, ver: 0, mode: 'new'};
+  const m = SCENE[0];
+  if (m && m.texSel !== target && (m.textures || []).includes(target)) { await setTexture(m, target); showInfo(); }
+  $('#pvbar').style.display = '';
+  $('#pvName').textContent = target.split('/').pop();
+  const setMode = mode => { PREVIEW.mode = mode; $('#pvNew').classList.toggle('on', mode === 'new'); $('#pvOld').classList.toggle('on', mode === 'old'); reloadPreviewTextures(); };
+  $('#pvNew').onclick = () => setMode('new');
+  $('#pvOld').onclick = () => setMode('old');
+  const poll = async () => {
+    try {
+      const r = await api('/api/mods/preview_ver?' + new URLSearchParams({target}));
+      if (r.ver !== PREVIEW.ver) { PREVIEW.ver = r.ver; if (PREVIEW.mode === 'new') await reloadPreviewTextures(); }
+      const shown = SCENE.some(x => x.texSel === target || (x.parts || []).some(p => p.tex === target));
+      $('#pvState').textContent = !shown ? 'this model does not use the texture' : r.ver ? 'live · updates as you edit in the Texture Studio' : 'no version yet: make one in the Texture Studio';
+    } catch (e) {}
+    setTimeout(poll, 1000);
+  };
+  poll();
+}
+
+// ---------------------------------------------------------------- camera
+const CAM = {yaw: -0.9, pitch: 0.25, dist: 1, target: [0, 0, 0], spin: false};
+const VIEWS = {side: [-Math.PI / 2, 0], front: [0, 0], back: [Math.PI, 0], top: [-Math.PI / 2, Math.PI / 2 - 0.001], three: [-0.9, 0.3]};
+function bounds(list) {
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  list.forEach(m => m.parts.forEach(p => { if (p.hidden && list.length) return; const o = m.off || [0, 0, 0]; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p.bbox[0][k] + o[k]); mx[k] = Math.max(mx[k], p.bbox[1][k] + o[k]); } }));
+  if (mn[0] > mx[0]) return {min: [-.1, -.1, -.1], max: [.1, .1, .1]};
+  return {min: mn, max: mx};
+}
+function frame(resetAngles) {
+  if (!SCENE.length) return;
+  const b = bounds(SCENE);
+  CAM.target = [0, 1, 2].map(i => (b.min[i] + b.max[i]) / 2);
+  if (resetAngles) { const isGear = SCENE.some(m => m.name.includes('[characters]')); [CAM.yaw, CAM.pitch] = isGear ? [0.45, 0.1] : VIEWS.three; }
+  fitDistance(b);
+  draw();
+}
+function fitDistance(b) {
+  // smallest distance at which all 8 corners of the box fit in 80% of the view
+  const W = Math.max(1, cv.clientWidth), H = Math.max(1, cv.clientHeight);
+  const corners = []; for (let i = 0; i < 8; i++) corners.push([i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]]);
+  const r = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2 || 0.1;
+  const fits = d => {
+    CAM.dist = d;
+    const E = eye(), up = Math.abs(CAM.pitch) > 1.55 ? [0, 0, -1] : [0, 1, 0];
+    const M = mul(persp(44 * Math.PI / 180, W / H, d / 500, d * 50 + 10), lookAt(E, CAM.target, up));
+    return corners.every(p => { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; return w > 0 && Math.abs(x / w) < 0.8 && Math.abs(y / w) < 0.8; });
+  };
+  let lo = r * 0.3, hi = r * 12;
+  for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+  CAM.dist = Math.max(0.03, hi);
+}
+$('#fit').onclick = () => frame(false);
+$$('.tb [data-v]').forEach(b => b.onclick = () => { [CAM.yaw, CAM.pitch] = VIEWS[b.dataset.v]; frame(false); });
+
+function persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; }
+function lookAt(e, c, u) {
+  let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+  let x = [u[1] * z[2] - u[2] * z[1], u[2] * z[0] - u[0] * z[2], u[0] * z[1] - u[1] * z[0]]; l = Math.hypot(...x); x = x.map(v => v / l);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1];
+}
+function mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function eye() { const c = Math.cos(CAM.pitch); return [CAM.target[0] + CAM.dist * c * Math.sin(CAM.yaw), CAM.target[1] + CAM.dist * Math.sin(CAM.pitch), CAM.target[2] + CAM.dist * c * Math.cos(CAM.yaw)]; }
+let MVP = null;
+
+// ---------------------------------------------------------------- drawing
+const T = {tex: true, wire: false, bones: true, grid: true, mesh: true, body: true, skel: false, names: false};
+let pending = false;
+function draw() { if (!pending) { pending = true; requestAnimationFrame(render); } }
+function render() {
+  pending = false;
+  if (!gl) return;
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0.075, 0.085, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  if (!SCENE.length) { $('#labels').innerHTML = ''; return; }
+  const E = eye(), up = Math.abs(CAM.pitch) > 1.55 ? [0, 0, -1] : [0, 1, 0];
+  MVP = mul(persp(44 * Math.PI / 180, W / H, Math.max(0.002, CAM.dist / 500), CAM.dist * 50 + 10), lookAt(E, CAM.target, up));
+  const b = bounds(SCENE);
+  if (T.grid) drawGrid(b);
+  gl.useProgram(P);
+  const loc = n => gl.getAttribLocation(P, n), u = n => gl.getUniformLocation(P, n);
+  gl.uniformMatrix4fv(u('uMvp'), false, MVP); gl.uniform3fv(u('uEye'), E);
+  ['aPos', 'aNrm', 'aUv'].forEach(n => gl.enableVertexAttribArray(loc(n)));
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+  SCENE.forEach(m => {
+    if (!T.mesh || (m.role === 'body' && !T.body)) return;
+    gl.uniform1f(u('uFlat'), 0); gl.uniform3fv(u('uOff'), m.off || [0, 0, 0]);
+    // the base body lies exactly under the head and clothes: push it back so worn pieces always win
+    if (m.role === 'body') gl.polygonOffset(4, 400); else gl.polygonOffset(1, 1);
+    // with a face on, the agent's head replaces the base body's own head (as in the game)
+    const head = m.role === 'body' && SCENE.find(x => x.role === 'head');
+    gl.uniform1f(u('uClipY'), head ? Math.min(...head.parts.map(p => p.bbox[0][1])) + 0.045 : 1e6);
+    gl.uniform1f(u('uCut'), m.noCut ? 0 : 1);
+    gl.uniform3fv(u('uColor'), m.role === 'body' ? [0.55, 0.57, 0.6] : m.name === SEL ? [0.72, 0.72, 0.7] : [0.6, 0.62, 0.66]);
+    m.parts.forEach(p => {
+      if (p.hidden) return;
+      const tex = T.tex ? (p.glTex || (p.tex ? null : m.glTex)) : null;
+      gl.uniform1f(u('uUseTex'), tex ? 1 : 0);
+      if (tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u('uTex'), 0); }
+      const mask = tex && tex === m.glTex && m.maskTex && m.pal;
+      gl.uniform1f(u('uUseMask'), mask ? 1 : 0);
+      if (mask) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.maskTex); gl.uniform1i(u('uMask'), 1); gl.uniform3fv(u('uC1'), m.pal[0]); gl.uniform3fv(u('uC2'), m.pal[1]); gl.uniform3fv(u('uC3'), m.pal[2]); gl.activeTexture(gl.TEXTURE0); }
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.vb); gl.vertexAttribPointer(loc('aPos'), 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.nb); gl.vertexAttribPointer(loc('aNrm'), 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.tb); gl.vertexAttribPointer(loc('aUv'), 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.ib); gl.drawElements(gl.TRIANGLES, p.icount, p.itype, 0);
+    });
+  });
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  ['aNrm', 'aUv'].forEach(n => gl.disableVertexAttribArray(loc(n)));
+  if (T.wire) {
+    gl.useProgram(PL);
+    const pl = gl.getAttribLocation(PL, 'aPos');
+    gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'uMvp'), false, MVP); gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [0.95, 0.55, 0.16, 0.9]);
+    SCENE.forEach(m => m.parts.forEach(p => { if (p.hidden || !T.mesh || (m.role === 'body' && !T.body)) return; gl.uniform3fv(gl.getUniformLocation(PL, 'uOff'), m.off || [0, 0, 0]); gl.bindBuffer(gl.ARRAY_BUFFER, p.vb); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.lb); gl.drawElements(gl.LINES, p.lcount, p.itype, 0); }));
+  }
+  drawBones(W, H, dpr);
+  if (CAM.spin) { CAM.yaw += 0.008; draw(); }
+  hud();
+}
+let gridBuf = null, gridKey = '';
+function drawGrid(b) {
+  const size = Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) * 1.6 + 0.2, y = b.min[1];
+  const half = Math.ceil(size / 2 / 0.1) * 0.1, cx = Math.round((b.min[0] + b.max[0]) / 2 * 10) / 10, cz = Math.round((b.min[2] + b.max[2]) / 2 * 10) / 10;
+  const key = [half, y, cx, cz].join();
+  if (key !== gridKey) {
+    const v = [], vm = [];
+    for (let k = -half; k <= half + 1e-6; k += 0.1) { const meter = Math.abs(Math.round((cx + k) * 10) % 10) === 0; (meter ? vm : v).push(cx + k, y, cz - half, cx + k, y, cz + half); }
+    for (let k = -half; k <= half + 1e-6; k += 0.1) { const meter = Math.abs(Math.round((cz + k) * 10) % 10) === 0; (meter ? vm : v).push(cx - half, y, cz + k, cx + half, y, cz + k); }
+    if (gridBuf) { gl.deleteBuffer(gridBuf.a); gl.deleteBuffer(gridBuf.b); }
+    gridBuf = {a: buf(gl.ARRAY_BUFFER, new Float32Array(v)), na: v.length / 3, b: buf(gl.ARRAY_BUFFER, new Float32Array(vm)), nb: vm.length / 3}; gridKey = key;
+  }
+  gl.useProgram(PL);
+  const pl = gl.getAttribLocation(PL, 'aPos'); gl.enableVertexAttribArray(pl);
+  gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'uMvp'), false, MVP); gl.uniform3fv(gl.getUniformLocation(PL, 'uOff'), [0, 0, 0]);
+  gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [0.17, 0.19, 0.22, 1]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.a); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, gridBuf.na);
+  gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [0.3, 0.33, 0.37, 1]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf.b); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, gridBuf.nb);
+}
+function project(p, W, H, dpr) {
+  const x = MVP[0] * p[0] + MVP[4] * p[1] + MVP[8] * p[2] + MVP[12], y = MVP[1] * p[0] + MVP[5] * p[1] + MVP[9] * p[2] + MVP[13], w = MVP[3] * p[0] + MVP[7] * p[1] + MVP[11] * p[2] + MVP[15];
+  if (w <= 0) return null;
+  return [(x / w * 0.5 + 0.5) * W / dpr, (1 - (y / w * 0.5 + 0.5)) * H / dpr];
+}
+function skeletonModels() {
+  if (AGENT) return SCENE.filter(m => m.role === 'body');
+  const withSkel = SCENE.filter(m => m.skelPtCount > 3);
+  return SEL && withSkel.some(m => m.name === SEL) && withSkel.length > 1 ? withSkel.filter(m => m.name === SEL) : withSkel;
+}
+function drawBones(W, H, dpr) {
+  let html = '';
+  if (T.skel || T.names) {
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(PL);
+    const pl = gl.getAttribLocation(PL, 'aPos'); gl.enableVertexAttribArray(pl);
+    gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'uMvp'), false, MVP);
+    skeletonModels().forEach(m => {
+      gl.uniform3fv(gl.getUniformLocation(PL, 'uOff'), m.off || [0, 0, 0]);
+      if (T.skel) {
+        gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [0.36, 0.86, 1.0, 1]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.skelLines); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, m.skelLineCount);
+        gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [1, 1, 1, 1]); gl.uniform1f(gl.getUniformLocation(PL, 'uSize'), 5 * dpr);
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.skelPts); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.POINTS, 0, m.skelPtCount);
+      }
+      if (T.names) m.skelNamed.forEach(b => { const s = project(b.pos, W, H, dpr); if (s) html += `<div class="lbl" style="left:${s[0]}px;top:${s[1]}px;color:#bfefff;background:rgba(8,20,28,.72)">${esc(b.name)}</div>`; });
+    });
+    gl.enable(gl.DEPTH_TEST);
+  }
+  if (T.bones) {
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(PL);
+    const pl = gl.getAttribLocation(PL, 'aPos'); gl.enableVertexAttribArray(pl);
+    gl.uniformMatrix4fv(gl.getUniformLocation(PL, 'uMvp'), false, MVP);
+    const all = $('#allBones').checked;
+    SCENE.forEach(m => {
+      gl.uniform3fv(gl.getUniformLocation(PL, 'uOff'), m.off || [0, 0, 0]);
+      const O = m.off || [0, 0, 0], at = p => [p[0] + O[0], p[1] + O[1], p[2] + O[2]];
+      if (all && m.boneLineCount) { gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [0.55, 0.6, 0.66, 0.8]); gl.bindBuffer(gl.ARRAY_BUFFER, m.boneLines); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.LINES, 0, m.boneLineCount); }
+      m.bones.forEach(b => {
+        if (!b.pos || (!b.attach && !all)) return;
+        const s = project(at(b.pos), W, H, dpr); if (!s) return;
+        if (m.name === SEL && b.attach) html += `<div class="lbl" style="left:${s[0]}px;top:${s[1]}px">● ${esc(b.name.replace(/^W_|_JNT$/g, ''))}</div>`;
+      });
+      gl.uniform4fv(gl.getUniformLocation(PL, 'uC'), [1, 0.62, 0.2, 1]); gl.uniform1f(gl.getUniformLocation(PL, 'uSize'), 7 * dpr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.bonePts); gl.vertexAttribPointer(pl, 3, gl.FLOAT, false, 0, 0);
+      if (all) gl.drawArrays(gl.POINTS, 0, m.bones.filter(b => b.pos).length);
+      else { let i = 0; m.bones.forEach(b => { if (!b.pos) return; if (b.attach) gl.drawArrays(gl.POINTS, i, 1); i++; }); }
+    });
+    gl.enable(gl.DEPTH_TEST);
+  }
+  $('#labels').innerHTML = html;
+}
+
+// ---------------------------------------------------------------- controls
+const tog = (id, k, key) => { const b = $(id); b.onclick = () => { T[k] = !T[k]; b.classList.toggle('on', T[k]); draw(); }; return b; };
+tog('#tTex', 'tex'); tog('#tWire', 'wire'); tog('#tBones', 'bones'); tog('#tGrid', 'grid'); tog('#tSkel', 'skel'); tog('#tNames', 'names'); tog('#tBody', 'body');
+$('#tMesh').onclick = () => { T.mesh = !T.mesh; $('#tMesh').classList.toggle('on', T.mesh); if (!T.mesh && !T.skel) $('#tSkel').click(); draw(); };
+$('#tSpin').onclick = () => { CAM.spin = !CAM.spin; $('#tSpin').classList.toggle('on', CAM.spin); draw(); };
+let drag = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = {x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey || e.button === 1}; });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) {
+    const k = CAM.dist * 0.0016, cy = Math.cos(CAM.yaw), sy = Math.sin(CAM.yaw), sp = Math.sin(CAM.pitch), cp = Math.cos(CAM.pitch);
+    const right = [cy, 0, -sy], upv = [-sy * sp, cp, -cy * sp];
+    for (let i = 0; i < 3; i++) CAM.target[i] += (-dx * right[i] + dy * upv[i]) * k;
+  } else { CAM.yaw -= dx * 0.008; CAM.pitch = Math.max(-1.56, Math.min(1.56, CAM.pitch + dy * 0.008)); }
+  draw();
+});
+cv.addEventListener('pointerup', () => drag = null);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => { e.preventDefault(); CAM.dist *= Math.exp(e.deltaY * 0.0012); CAM.dist = Math.max(0.01, Math.min(50, CAM.dist)); draw(); }, {passive: false});
+cv.addEventListener('dblclick', e => {
+  // focus on the nearest vertex under the cursor
+  if (!SCENE.length) return;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = cv.width, H = cv.height;
+  let best = null, bd = 400;
+  SCENE.forEach(m => m.parts.forEach(p => { if (p.hidden) return; const a = p._pos; for (let i = 0; i < a.length; i += 9) { const s = project([a[i], a[i + 1], a[i + 2]], W, H, dpr); if (!s) continue; const d = (s[0] - (e.clientX - r.left)) ** 2 + (s[1] - (e.clientY - r.top)) ** 2; if (d < bd) { bd = d; best = [a[i], a[i + 1], a[i + 2]]; } } }));
+  if (best) { CAM.target = best; CAM.dist *= 0.6; draw(); }
+});
+window.addEventListener('resize', draw);
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  const v = {'1': 'side', '2': 'front', '3': 'back', '4': 'top', '5': 'three'}[e.key];
+  if (v) { [CAM.yaw, CAM.pitch] = VIEWS[v]; frame(false); }
+  const k = e.key.toLowerCase();
+  if (k === 'f') frame(false);
+  if (k === 'm') $('#tMesh').click(); if (k === 'k') $('#tSkel').click(); if (k === 'n') $('#tNames').click();
+  if (k === 't') $('#tTex').click(); if (k === 'w') $('#tWire').click(); if (k === 'b') $('#tBones').click(); if (k === 'g') $('#tGrid').click(); if (k === 'r') $('#tSpin').click();
+});
+$('#shot').onclick = () => {
+  render();
+  cv.toBlob(bl => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = ((cur() || {}).label || 'model').replace(/[^\w.-]+/g, '_') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+};
+
+(async () => {
+  await DT.mount('textures', $('header'));
+  await loadCatalog();
+  const qs = new URLSearchParams(location.search), n = qs.get('model');
+  if (n) {
+    await openModel(n, false);
+    const pv = qs.get('preview');
+    if (pv) startPreview(pv);
+  }
+  if (qs.get('agent')) {
+    $$('.tabs button')[2].click();
+    await buildAgent(qs.get('agent') === 'female' ? 'female' : 'male');
+    const t = qs.get('try');           // from the Wardrobe: put this piece on the agent
+    if (t && AGENT) {
+      try { await loadOutfits(); } catch (e) {}
+      const it = OUT && OUT.byId[t.toLowerCase()];
+      if (it && it.models[AGENT.sex]) { AGENT.slots[it.slot_label] = it.id; await applySlot(it.slot_label); showWhere([it]); }
+    }
+  }
+  refreshLooks();
+  draw();
+})();
+</script>
+</body>
+</html>
