@@ -1,5 +1,7 @@
 # Division Toolkit
 
+[![Watch the demo](https://www.youtube.com/watch?v=7Sy88euPYqE)
+
 A study and modding toolkit for Tom Clancy's The Division (2016, PC). It opens the game's Snowdrop archives so you can browse, search and extract all 1.2 million files, see the real gameplay numbers (weapons, enemies, gear-score scaling, survival rates, damage formulas), build a realism patch as edited copies of the config files, and check it with a damage calculator.
 
 Tools, all in one app window with an animated theme: a **Texture Viewer**, a **Model Viewer** (weapons, wearables, agents and NPCs in 3D, with skeletons, an outfit builder and where to get each piece), an **Audio Browser**, a **Map Reader** that draws the game's own map, plugins with a **Mod Workshop** for making your own, and a **Texture Studio** for cosmetic texture packs.
