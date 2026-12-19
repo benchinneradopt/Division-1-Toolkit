@@ -1,6 +1,6 @@
 # Division Toolkit
 
-[![[(https://www.youtube.com/watch?v=7Sy88euPYqE]
+https://www.youtube.com/watch?v=7Sy88euPYqE
 
 A study and modding toolkit for Tom Clancy's The Division (2016, PC). It opens the game's Snowdrop archives so you can browse, search and extract all 1.2 million files, see the real gameplay numbers (weapons, enemies, gear-score scaling, survival rates, damage formulas), build a realism patch as edited copies of the config files, and check it with a damage calculator.
 
