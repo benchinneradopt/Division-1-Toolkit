@@ -19,7 +19,7 @@ from dtcore import settings, streaming, bvm, mapmesh
 from dtcore.archive import Archive, Skip, bad_name
 from dtcore.server import App, Response
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 APP = App("maps", VERSION, "maps.html")
 LOCK = threading.Lock()
 CACHE = collections.OrderedDict()   # (game, world, tile) -> Archive

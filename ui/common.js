@@ -202,3 +202,38 @@ var DT = {
     return s;
   },
 };
+
+// ---- page language: Ukrainian or Russian when the app is set to it. Text, placeholders and tooltips that
+// match an English line in dtcore/i18n_pages.py exactly are swapped; anything else stays in English.
+(function () {
+  let D = null, PAT = [];
+  const ATTR = ['placeholder', 'title'];
+  const one = s => {
+    const k = s.trim(); if (!k) return null;
+    const v = D[k]; if (v) return s.replace(k, v);
+    for (const [rx, to] of PAT) { const m = k.match(rx); if (m) return s.replace(k, to.replace('{n}', m[1])); }
+    return null;
+  };
+  function node(n) {
+    if (n.nodeType === 3) { const v = one(n.nodeValue); if (v !== null) n.nodeValue = v; return; }
+    if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
+    ATTR.forEach(a => { const s = n.getAttribute(a); if (s) { const v = one(s); if (v !== null) n.setAttribute(a, v); } });
+    if (n.tagName === 'INPUT' && (n.type === 'button' || n.type === 'submit') && n.value) { const v = one(n.value); if (v !== null) n.value = v; }
+    for (let c = n.firstChild; c; c = c.nextSibling) node(c);
+  }
+  function start() {
+    fetch('/api/i18n').then(r => r.json()).then(d => {
+      if (!d || !d.lang || d.lang === 'en' || !d.strings) return;
+      D = d.strings; document.documentElement.lang = d.lang;
+      PAT = Object.keys(D).filter(k => k.includes('{n}')).map(k => [new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{n}', '([\\d][\\d,. ]*)') + '$'), D[k]]);
+      node(document.body);
+      const t = document.title.split(' - '); if (D[t[0]]) document.title = D[t[0]] + (t[1] ? ' - ' + t[1] : '');
+      new MutationObserver(ms => ms.forEach(m => {
+        if (m.type === 'characterData') node(m.target);
+        else if (m.type === 'attributes') node(m.target);
+        else m.addedNodes.forEach(node);
+      })).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR});
+    }).catch(() => {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

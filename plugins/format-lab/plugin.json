@@ -5,5 +5,10 @@
   "author": "Division Toolkit",
   "description": "Hex viewer for any game file with live templates: describe a format ('u32 count, then count x float3') and see it decoded over the bytes. Save templates to your project and share them.",
   "page": "index.html",
-  "default_enabled": true
+  "default_enabled": true,
+  "tool": {
+    "title": "Format Lab",
+    "glyph": "▦",
+    "description": "Hex viewer with live templates for any file format"
+  }
 }

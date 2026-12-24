@@ -16,8 +16,9 @@ from dtcore import settings
 from dtcore.archive import Archive, bad_name
 from dtcore.audio import AudioIndex, wem_info, find_vgmstream, to_wav, download_vgmstream, VGM_URL, VGM_PAGE
 from dtcore.server import App, FileResponse
+from dtcore import wwise, mods
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 APP = App("audio", VERSION, "audio.html")
 STATE = {"index": None, "game": None}
 LOCK = threading.Lock()
@@ -98,6 +99,7 @@ def status(q):
         return {"version": VERSION, "loaded": False, "error": str(ex)}
     return {"version": VERSION, "loaded": True, "game": STATE["game"], "out": out_dir(), "vgmstream": vgm(),
             "vgm_url": VGM_URL, "vgm_page": VGM_PAGE, "vgm_dir": tools_dir(),
+            "wwise": wwise_exe(), "wwise_page": wwise.WWISE_PAGE, "ffmpeg": bool(wwise.ffmpeg()),
             "languages": ix.languages, "banks": len(ix.banks), "loose": len(ix.loose), "named": len(ix.names)}
 
 
@@ -210,6 +212,83 @@ def audio_export(b):
             except Exception as ex:
                 failed.append("%s (%s)" % (s, ex))
         return {"exported": done, "failed": failed[:50], "failed_count": len(failed), "out": dest}
+    return APP.run_job(job)
+
+
+def wwise_exe():
+    return wwise.find_wwise(APP.settings.get("wwise"))
+
+
+@APP.post("/api/audio/set_wwise")
+def set_wwise(b):
+    """Save where WwiseConsole is (a file or the Wwise folder). Empty: look again in the usual places."""
+    p = (b.get("path") or "").strip().strip('"')
+    if p:
+        APP.save_settings(wwise=wwise.check_console(p))
+    found = wwise_exe()
+    return {"wwise": found}
+
+
+@APP.post("/api/audio/open_wwise_page")
+def open_wwise_page(b):
+    """Open Audiokinetic's download page in the web browser (fixed address)."""
+    import webbrowser
+    webbrowser.open(wwise.WWISE_PAGE)
+    return {"opened": wwise.WWISE_PAGE}
+
+
+@APP.get("/api/audio/packs")
+def audio_packs(q):
+    return {"packs": [{"id": p["id"], "name": p["name"], "enabled": p["enabled"],
+                       "sounds": sum(1 for t in p["textures"] if t.get("kind") == "audio")} for p in mods.list_packs()]}
+
+
+@APP.post("/api/audio/replace")
+def audio_replace(b):
+    """Replace audio: your sound file (raw body) -> Wwise Vorbis .wem the size of the original -> a pack.
+    query: src (the game sound), name (your file's name), pack (pack id, or empty for a new pack)."""
+    q, data = b["query"], b["data"]
+    ix = index()
+    src = check_src(ix, q.get("src", ""))
+    if src.endswith(".bnk") and "#" not in src:
+        raise ValueError("Pick a sound inside the bank, not the bank itself.")
+    name = os.path.basename(q.get("name") or "sound.wav")
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in wwise.AUDIO_IN + (".wem",):
+        raise ValueError("Use a sound file: %s." % ", ".join(wwise.AUDIO_IN + (".wem",)))
+    if not data:
+        raise ValueError("empty file")
+    console = wwise_exe()
+    if ext != ".wem" and not console:
+        raise RuntimeError("WWISE_MISSING")
+    orig = ix.get(src)
+    info = wem_info(orig)
+    pid = q.get("pack") or ""
+    work = os.path.join(settings.config_dir(), "wwise_work")
+
+    def job(progress):
+        os.makedirs(work, exist_ok=True)
+        if ext == ".wem":
+            wem, rep = data, {"quality": None, "trimmed_to": None}
+            if wwise.wem_codec(wem) != 0xFFFF:
+                raise ValueError("This .wem isn't Wwise Vorbis. Give the original sound file instead.")
+            wem = wem + b"\0" * max(0, len(orig) - len(wem))
+        else:
+            src_file = os.path.join(work, "upload" + ext)
+            with open(src_file, "wb") as f:
+                f.write(data)
+            wem, rep = wwise.fit(console, src_file, len(orig), work, info.get("rate"), info.get("channels"), progress)
+        progress("adding to the pack")
+        target = pid
+        if not target:
+            target = mods.new_pack("Sound replacements", "", "Sounds replaced with the Audio Browser.")
+        # a .wem given as is most likely came out of the game: it stays on this PC (never exported)
+        r = mods.add_audio(ix.a, target, src, wem, ext == ".wem", "", name)
+        if not r.get("ok"):
+            raise ValueError("; ".join(r.get("problems") or ["could not add the sound"]))
+        rep.update({"pack": target, "src": src, "original_seconds": info.get("seconds"), "room": len(orig),
+                    "bytes": r.get("bytes")})
+        return rep
     return APP.run_job(job)
 
 

@@ -112,6 +112,7 @@ textarea.plain{width:100%;background:#0f1114;border:1px solid var(--line);color:
       <div id="state" class="big">…</div>
       <div id="stateNote" class="muted" style="font-size:12px;margin:4px 0 8px"></div>
       <div class="row"><button class="btn" id="playBtn">Play modded…</button><button class="btn sec" id="restoreBtn">Restore original files</button></div>
+      <div class="row" id="waitRow" style="display:none;gap:8px;align-items:center;margin-top:6px"><span class="muted" id="waitTxt" style="font-size:12px;flex:1"></span><button class="btn sec" id="restoreNow" title="You have quit the game for real: put the original files back now instead of waiting">Restore now</button></div>
       <div class="log" id="slog" style="margin-top:8px"></div>
     </div>
     <div class="card">
@@ -385,8 +386,12 @@ async function refresh() {
   $('#playBtn').disabled = busy || ST.installed || ST.game_running;
   $('#restoreBtn').disabled = busy || !ST.installed || ST.game_running;
   $('#slog').textContent = s.log.join('\n');
-  setTimeout(refresh, busy ? 1500 : 4000);
+  const waiting = s.phase === 'waiting' && s.wait_left > 0;
+  $('#waitRow').style.display = waiting ? '' : 'none';
+  if (waiting) $('#waitTxt').textContent = `The game closed. Waiting ${s.wait_left} s in case it starts again through Ubisoft Connect, then the original files go back.`;
+  setTimeout(refresh, waiting ? 1000 : busy ? 1500 : 4000);
 }
+$('#restoreNow').onclick = async () => { try { const r = await api(M + 'restore_now', {}); if (!r.ok) DT.toast(r.message, true); else { $('#waitRow').style.display = 'none'; DT.toast('Restoring now…'); } } catch (e) { DT.toast(e.message, true); } };
 $('#restoreBtn').onclick = async () => { try { const r = await api(M + 'restore', {}); DT.toast(r.restored ? 'Original files restored' : r.message); } catch (e) { DT.toast(e.message, true); } };
 $('#playBtn').onclick = () => {
   $('#agreeBox').style.display = ST.agreement ? 'none' : '';
@@ -468,8 +473,11 @@ $('#forgetAll').onclick = async () => { if (confirm('Clear all suspect marks? Th
   await DT.mount('textures', $('header'));
   loadSessions();
   await loadPacks();
+  const wantPack = new URLSearchParams(location.search).get('pack');
+  if (wantPack && PACKS.some(p => p.id === wantPack)) { SEL = wantPack; drawPack(); loadPacks(); }
   if (!SEL && PACKS.length) { SEL = PACKS[0].id; drawPack(); loadPacks(); }
-  refresh();
+  await refresh();
+  if (new URLSearchParams(location.search).get('play') === '1' && ST && !$('#playBtn').disabled) $('#playBtn').click();
   const t = new URLSearchParams(location.search).get('target');
   if (t) { $('#q').value = t.split('/').pop().replace(/\.dds$/, ''); openTarget(t); }
 })();

@@ -14,7 +14,7 @@ import webbrowser
 from . import settings
 
 _PROCS = {}
-TITLES = {"workshop": "Mod Workshop", "studio": "Texture Studio", "models": "Model Viewer", "guide": "Division Toolkit", "toolkit": "Division Toolkit", "textures": "Texture Viewer", "audio": "Audio Browser", "maps": "Map Reader"}
+TITLES = {"workshop": "Mod Workshop", "studio": "Texture Studio", "models": "Model Viewer", "anims": "Animation Viewer", "guide": "Division Toolkit", "toolkit": "Division Toolkit", "textures": "Texture Viewer", "audio": "Audio Browser", "maps": "Map Reader"}
 
 
 def focus(app_id):

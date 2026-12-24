@@ -60,7 +60,20 @@ def output_dir():
     return load().get("out") or os.path.join(app_dir(), "output")
 
 
+_CFG = {}
+
+
 def config_dir():
+    base_env = (os.environ.get("APPDATA"), os.environ.get("XDG_CONFIG_HOME"))
+    d = _CFG.get(base_env)
+    if d and os.path.isdir(d):
+        return d
+    d = _config_dir()
+    _CFG[base_env] = d
+    return d
+
+
+def _config_dir():
     if os.name == "nt":
         base = os.environ.get("APPDATA") or os.path.expanduser("~")
     else:
@@ -74,11 +87,26 @@ def _path():
     return os.path.join(config_dir(), "settings.json")
 
 
+_CACHE = {"key": None, "text": None}
+
+
 def load():
+    """The settings as a fresh dict. The file is only read again when it changed (size or time)."""
     with _lock:
+        path = _path()
         try:
-            with open(_path(), encoding="utf-8") as f:
-                s = json.load(f)
+            st = os.stat(path)
+            key = (path, st.st_mtime_ns, st.st_size)
+        except OSError:
+            key = None
+        if key is not None and key == _CACHE["key"]:
+            return json.loads(_CACHE["text"])
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            s = json.loads(text)
+            if key is not None and s.get("token") and s.get("out"):
+                _CACHE["key"], _CACHE["text"] = key, text
         except (OSError, ValueError):
             s = {}
         changed = False
@@ -94,6 +122,7 @@ def load():
 
 
 def _write(s):
+    _CACHE["key"] = None
     tmp = _path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(s, f, indent=2)

@@ -545,7 +545,7 @@ def update_pack_meta(pid, **kv):
     return m
 
 
-def add_texture(arch, pid, target, dds, note=""):
+def add_texture(arch, pid, target, dds, note="", local=False):
     rep = check_replacement(arch, target, dds)
     if not rep["ok"]:
         return rep
@@ -556,10 +556,337 @@ def add_texture(arch, pid, target, dds, note=""):
         f.write(dds)
     m = load_pack(pid)
     m["textures"] = [t for t in m["textures"] if t["target"] != target]
-    m["textures"].append({"target": target, "file": rel, "sha1": sha, "note": note[:500], "added": time.strftime("%Y-%m-%d %H:%M")})
+    entry = {"target": target, "file": rel, "sha1": sha, "note": note[:500], "added": time.strftime("%Y-%m-%d %H:%M")}
+    if local:
+        entry["local"] = True      # made from another game texture: stays on this PC, never exported
+    m["textures"].append(entry)
     _save_manifest(pid, m)
     rep["saved"] = rel
     return rep
+
+
+def _clean_pieces(pieces):
+    out = []
+    for e in (pieces or [])[:200]:
+        try:
+            mv = [round(float(v), 4) for v in (e.get("move") or [0, 0, 0])][:3]
+            out.append({"part": str(e["part"]), "id": int(e["id"]), "hide": bool(e.get("hide")), "move": mv + [0.0] * (3 - len(mv))})
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("A piece edit is incomplete.")
+    return [e for e in out if e["hide"] or any(e["move"])]
+
+
+def build_model(arch, target, hide, parts=None, pieces=None):
+    """Model edit built from the game's own file. Two kinds, which can go together:
+    hide: bones shrunk (Gear Visibility: player backpack attach points only);
+    parts: whole mesh parts hidden (Part Editor: player clothing and gear only; never weapons, faces or NPCs).
+    Returns (bytes or None, report)."""
+    from . import gearvis, mesh
+    rep = {"target": target, "ok": False, "problems": []}
+    hide, parts = list(hide or []), list(parts or [])
+    try:
+        pieces = _clean_pieces(pieces)
+    except ValueError as ex:
+        rep["problems"].append(str(ex))
+        return None, rep
+    if not gearvis.GEAR_RX.match(target or ""):
+        rep["problems"].append("Only player clothing and gear models can be edited.")
+        return None, rep
+    if hide and not gearvis.BACKPACK_RX.match(target):
+        rep["problems"].append("Bones can only be hidden in player backpack models.")
+        return None, rep
+    if not hide and not parts and not pieces:
+        rep["problems"].append("Pick at least one part to hide or a piece to move.")
+        return None, rep
+    try:
+        tag, _ = entry_chunks(arch, target)
+        if tag != "B":
+            rep["problems"].append("This model's index entry isn't supported.")
+            return None, rep
+        orig = arch.read(target)
+        new, r = gearvis.edit(target, orig, hide) if hide else (orig, {"ok": True, "problems": []})
+        if r["ok"] and (parts or pieces):
+            allp = mesh.parse(orig)["parts"]
+            for n in list(parts):                # a vest's under-a-jacket version goes with it
+                tw = mesh._twin(n, allp)
+                if tw is not None and tw["name"] not in parts:
+                    parts.append(tw["name"])
+            if parts and set(parts) >= {p["name"] for p in allp}:
+                rep["problems"].append("Keep at least one part of the piece (to hide all of it, take it off in the game).")
+                return None, rep
+            before = new
+            spans = []
+            if pieces:
+                new, sp = mesh.edit_pieces(new, pieces)
+                spans += sp
+            if parts:
+                new, sp = mesh.hide_parts(new, parts)
+                spans += sp
+            v = mesh.verify_spans(before, new, spans)
+            r = dict(r, ok=r["ok"] and v["ok"], problems=r["problems"] + v["problems"], hidden_parts=sorted(parts), pieces=len(pieces))
+    except KeyError:
+        rep["problems"].append("No such model in the game.")
+        return None, rep
+    except ValueError as ex:
+        rep["problems"].append(str(ex))
+        return None, rep
+    rep.update(r)
+    rep["target"] = target
+    return (new if r["ok"] else None), rep
+
+
+def add_model(arch, pid, target, hide, note="", parts=None, pieces=None):
+    """Add a Gear Visibility edit to a pack. The pack keeps the edited copy for installing; exports keep only
+    the recipe (model + bones), so no game model ever leaves this PC."""
+    new, rep = build_model(arch, target, hide, parts, pieces)
+    if new is None:
+        return rep
+    folder = _pack_folder(pid)
+    sha = hashlib.sha1(new).hexdigest()
+    rel = "models/%s.mmb" % sha[:16]
+    os.makedirs(os.path.join(folder, "models"), exist_ok=True)
+    with open(os.path.join(folder, *rel.split("/")), "wb") as f:
+        f.write(new)
+    m = load_pack(pid)
+    m["textures"] = [t for t in m["textures"] if t["target"] != target]
+    m["textures"].append(dict({"target": target, "file": rel, "sha1": sha, "kind": "model", "hide": sorted(hide or []),
+                               "note": note[:500], "added": time.strftime("%Y-%m-%d %H:%M")}, **({"parts": sorted(parts)} if parts else {}), **({"pieces": _clean_pieces(pieces)} if pieces else {})))
+    _save_manifest(pid, m)
+    rep["saved"] = rel
+    return rep
+
+
+def build_anim(arch, target, source):
+    """Animation swap: the target emote clip moving like the source clip, rebuilt from the game's own files
+    (see anim.swap: the target's length, bones, root motion and events are kept). Emotes only; the motion
+    may not come from a Premium Credits store emote. Returns (bytes or None, report)."""
+    from . import anim
+    rep = {"target": target, "source": source, "ok": False, "problems": []}
+    rules = anim.emote_rules(arch)
+    for name, role in ((target, "target"), (source, "source")):
+        if not (name or "").endswith(".anim") or name not in arch.entries:
+            rep["problems"].append("No such animation in the game (%s)." % role)
+            return None, rep
+        if anim.describe(name)["group"] != "Emotes":
+            rep["problems"].append("Only emote clips can be swapped: other animations carry gameplay timing.")
+            return None, rep
+    r = rules.get(source) or {}
+    if r.get("premium"):
+        rep["problems"].append("The source is a Premium Credits store emote (%s). Store items stay look-only." % (r.get("item_name") or r.get("item")))
+        return None, rep
+    if r.get("premium") is not False:
+        rep["problems"].append("No emote item uses the source clip, so the toolkit can't tell whether it is a store emote. "
+                               "Only clips of free emotes can be the source.")
+        return None, rep
+    try:
+        tag, _ = entry_chunks(arch, target)
+        if tag != "B":
+            rep["problems"].append("This animation's index entry isn't supported.")
+            return None, rep
+        new, r2 = anim.swap(arch.read(target), arch.read(source))
+    except (anim.AnimError, struct.error, ValueError) as ex:
+        rep["problems"].append(str(ex))
+        return None, rep
+    rep.update(r2)
+    rep["target"], rep["source"] = target, source
+    return new, rep
+
+
+def add_anim(arch, pid, target, source, note=""):
+    """Add an animation swap to a pack. Like gear edits, exports keep only the recipe (target + source)."""
+    new, rep = build_anim(arch, target, source)
+    if new is None:
+        return rep
+    folder = _pack_folder(pid)
+    sha = hashlib.sha1(new).hexdigest()
+    rel = "animations/%s.anim" % sha[:16]
+    os.makedirs(os.path.join(folder, "animations"), exist_ok=True)
+    with open(os.path.join(folder, *rel.split("/")), "wb") as f:
+        f.write(new)
+    m = load_pack(pid)
+    m["textures"] = [t for t in m["textures"] if t["target"] != target]
+    m["textures"].append({"target": target, "file": rel, "sha1": sha, "kind": "anim", "source": source,
+                          "note": note[:500], "added": time.strftime("%Y-%m-%d %H:%M")})
+    _save_manifest(pid, m)
+    rep["saved"] = rel
+    return rep
+
+
+def build_anim_edit(arch, target, motion):
+    """Edited emote: the target emote clip with your edited bone rotations (a motion recipe, see animedit).
+    Emotes only, not store emotes, and the motion may not be a store emote's. Returns (bytes or None, report)."""
+    from . import anim, animedit
+    rep = {"target": target, "ok": False, "problems": []}
+    if not (target or "").endswith(".anim") or target not in arch.entries:
+        rep["problems"].append("No such animation in the game.")
+        return None, rep
+    if anim.describe(target)["group"] != "Emotes":
+        rep["problems"].append("Only emote clips can be edited: other animations carry gameplay timing.")
+        return None, rep
+    rules = anim.emote_rules(arch)
+    r = rules.get(target) or {}
+    if r.get("premium"):
+        rep["problems"].append("This is a Premium Credits store emote (%s). Store items stay look-only." % (r.get("item_name") or r.get("item")))
+        return None, rep
+    if r.get("premium") is not False:
+        rep["problems"].append("No emote item uses this clip, so the toolkit can't tell whether it is a store emote. "
+                               "Only free emotes can be edited.")
+        return None, rep
+    try:
+        tag, _ = entry_chunks(arch, target)
+        if tag != "B":
+            rep["problems"].append("This animation's index entry isn't supported.")
+            return None, rep
+        new, r2 = animedit.build(arch.read(target), motion)
+    except (anim.AnimError, animedit.EditError, struct.error, ValueError) as ex:
+        rep["problems"].append(str(ex))
+        return None, rep
+    rep.update(r2)
+    rep["target"] = target
+    if new is None:
+        return None, rep
+    if not rep.get("bones_edited"):
+        rep["ok"] = False
+        rep["problems"].append("Nothing changed: none of the edited bones move in this emote (or they are camera, aim or "
+                               "weapon bones).")
+        return None, rep
+    hit = animedit.store_match(arch, new, rules)
+    if hit:
+        rep["ok"] = False
+        rep["problems"].append("This motion is the same as a store emote's (%s). Store items stay look-only." % (hit[2] or hit[0].rsplit("/", 1)[-1]))
+        return None, rep
+    return new, rep
+
+
+def add_anim_edit(arch, pid, target, motion, note=""):
+    """Add an edited emote to a pack: the built clip (for installing) and the motion recipe (for checks and export)."""
+    new, rep = build_anim_edit(arch, target, motion)
+    if new is None:
+        return rep
+    folder = _pack_folder(pid)
+    sha = hashlib.sha1(new).hexdigest()
+    rel = "animations/%s.anim" % sha[:16]
+    mrel = "animations/%s.motion.json" % sha[:16]
+    os.makedirs(os.path.join(folder, "animations"), exist_ok=True)
+    with open(os.path.join(folder, *rel.split("/")), "wb") as f:
+        f.write(new)
+    with open(os.path.join(folder, *mrel.split("/")), "w", encoding="utf-8") as f:
+        json.dump(motion, f, separators=(",", ":"))
+    m = load_pack(pid)
+    m["textures"] = [t for t in m["textures"] if t["target"] != target]
+    m["textures"].append({"target": target, "file": rel, "sha1": sha, "kind": "anim", "edit": mrel,
+                          "bones": rep.get("bones_edited", []), "note": note[:500], "added": time.strftime("%Y-%m-%d %H:%M")})
+    _save_manifest(pid, m)
+    rep["saved"] = rel
+    return rep
+
+
+def _with_motion(pid, t):
+    """Pack entry with its motion recipe loaded (edited emotes)."""
+    if t.get("kind") == "anim" and t.get("edit"):
+        with open(os.path.join(_pack_folder(pid), *t["edit"].split("/")), encoding="utf-8") as f:
+            return dict(t, _motion=json.load(f))
+    return t
+
+
+def _audio_slot(arch, src, base=None):
+    """(file, original bytes of that file, offset, size) for a sound: 'path.wem' or 'bank.bnk#id'."""
+    from . import audio
+    path, _, sid = src.partition("#")
+    if not path.lower().endswith((".wem", ".bnk")) or path not in arch.entries:
+        raise ModError("No such sound in the game (%s)." % src)
+    whole = base if base is not None else arch.read(path)
+    if not sid:
+        return path, whole, 0, len(whole)
+    for w in audio.bank_info(whole)["wems"]:
+        if w["id"] == int(sid):
+            return path, whole, w["offset"], w["size"]
+    raise ModError("Sound %s is not in %s." % (sid, path.rsplit("/", 1)[-1]))
+
+
+def build_audio(arch, src, wem, base=None):
+    """Your sound in the game's sound slot: the slot's file with your .wem (padded) in place of the original.
+    The file keeps its size; a sound inside a bank keeps its place, so the bank's index stays right.
+    base: the bank as other sounds of the same packs left it. Returns (file, bytes or None, report)."""
+    from . import wwise
+    rep = {"target": src, "ok": False, "problems": []}
+    try:
+        path, whole, off, size = _audio_slot(arch, src, base)
+        orig = arch.read(path) if base is not None else whole
+        o_off, o_size = _audio_slot(arch, src, orig)[2:]
+        try:
+            ok = wwise.wem_codec(orig[o_off:o_off + o_size]) == 0xFFFF
+        except ValueError:
+            ok = False
+        if not ok:
+            rep["problems"].append("This sound isn't in Wwise Vorbis format, so it can't be replaced (the game expects the "
+                                   "format it was built with).")
+            return path, None, rep
+        if wwise.wem_codec(wem) != 0xFFFF:
+            rep["problems"].append("Not Wwise Vorbis: convert it with Replace audio (it uses Wwise).")
+            return path, None, rep
+        n = struct.unpack_from("<I", wem, 4)[0] + 8           # the RIFF data; anything after it is padding
+        if n > len(wem) or wem[n:].strip(b"\0"):
+            rep["problems"].append("The sound file is damaged (its size doesn't match its header).")
+            return path, None, rep
+        body = wem
+        if n > size:
+            rep["problems"].append("Your sound (%d bytes) is bigger than the original's space (%d bytes)." % (n, size))
+            return path, None, rep
+        new = whole[:off] + body[:n] + b"\0" * (size - n) + whole[off + size:]
+    except (ModError, ValueError, KeyError, struct.error) as ex:
+        rep["problems"].append(str(ex))
+        return None, None, rep
+    rep.update(ok=True, bytes=n, room=size)
+    return path, new, rep
+
+
+def add_audio(arch, pid, src, wem, local=False, note="", source=""):
+    """Add a sound replacement to a pack. The pack keeps only your .wem; the game file around it (a whole bank)
+    is rebuilt from the player's own game files when installing, so no game audio is stored or shared."""
+    path, new, rep = build_audio(arch, src, wem)
+    if new is None:
+        return rep
+    folder = _pack_folder(pid)
+    sha = hashlib.sha1(wem).hexdigest()
+    rel = "audio/%s.wem" % sha[:16]
+    os.makedirs(os.path.join(folder, "audio"), exist_ok=True)
+    with open(os.path.join(folder, *rel.split("/")), "wb") as f:
+        f.write(wem)
+    m = load_pack(pid)
+    m["textures"] = [t for t in m["textures"] if t["target"] != src]
+    e = {"target": src, "file": rel, "sha1": sha, "kind": "audio", "note": note[:500], "source": source[:200],
+         "added": time.strftime("%Y-%m-%d %H:%M")}
+    if local:
+        e["local"] = True
+    m["textures"].append(e)
+    _save_manifest(pid, m)
+    rep["saved"] = rel
+    return rep
+
+
+def check_entry(arch, t, data):
+    """Check one pack entry (texture, Gear Visibility model, animation swap or sound) against the game's original."""
+    if t.get("kind") == "audio":
+        return build_audio(arch, t["target"], data)[2]
+    if t.get("kind") == "anim" and t.get("edit"):
+        if "_motion" not in t:
+            return {"target": t["target"], "ok": False, "problems": ["The edit's motion file is missing."]}
+        expect, r = build_anim_edit(arch, t["target"], t["_motion"])
+        if expect is not None and data != expect:
+            r = {"target": t["target"], "ok": False, "problems": ["The animation does not match its motion recipe (import the edit again)."]}
+        return r
+    if t.get("kind") == "anim":
+        expect, r = build_anim(arch, t["target"], t.get("source", ""))
+        if expect is not None and data != expect:
+            r = {"target": t["target"], "ok": False, "problems": ["The animation does not match its recipe (rebuild it in the Model Viewer)."]}
+        return r
+    if t.get("kind") == "model":
+        expect, r = build_model(arch, t["target"], t.get("hide") or [], t.get("parts") or [], t.get("pieces") or [])
+        if expect is not None and data != expect:
+            r = {"target": t["target"], "ok": False, "problems": ["The edited model does not match its recipe (rebuild it in Gear Visibility)."]}
+        return r
+    return check_replacement(arch, t["target"], data)
 
 
 def remove_texture(pid, target):
@@ -589,11 +916,26 @@ def delete_pack(pid):
 
 def export_pack(pid):
     m = load_pack(pid)
+    local = [t["target"] for t in m["textures"] if t.get("local")]
+    if local:
+        raise ModError("This pack holds %d swap(s) made from other game textures. Those stay on your PC, so the pack "
+                       "can't be exported. Move your own edits to a separate pack to share them." % len(local))
+    out = dict(m, textures=[])
     buf = io.BytesIO()
+    written = set()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("manifest.json", json.dumps(m, indent=1))
         for t in m["textures"]:
-            z.write(os.path.join(_pack_folder(pid), *t["file"].split("/")), t["file"])
+            if t.get("kind") in ("model", "anim"):   # recipe only: rebuilt from the player's own game files
+                out["textures"].append({k: t[k] for k in ("target", "kind", "hide", "parts", "pieces", "source", "edit", "bones", "note") if k in t})
+                if t.get("edit") and t["edit"] not in written:   # edited emote: only the changed bones' rotations
+                    written.add(t["edit"])
+                    z.write(os.path.join(_pack_folder(pid), *t["edit"].split("/")), t["edit"])
+                continue
+            out["textures"].append(t)
+            if t["file"] not in written:          # one sound file can fill several slots
+                written.add(t["file"])
+                z.write(os.path.join(_pack_folder(pid), *t["file"].split("/")), t["file"])
+        z.writestr("manifest.json", json.dumps(out, indent=1))
         z.writestr("README.txt", "Division Toolkit texture pack: %s\n\nOpen it in the Division Toolkit's Texture Studio "
                    "(Import pack). Cosmetic only: character, gear and weapon textures.\n" % m.get("name", pid))
     return "%s.dtpack" % pid, buf.getvalue()
@@ -604,12 +946,50 @@ def import_pack(arch, blob):
     if len(blob) > 1 << 30:
         raise ModError("pack larger than 1 GB")
     z = zipfile.ZipFile(io.BytesIO(blob))
+    if "manifest.json" not in z.namelist():
+        # a Nexus download: a .zip with the .dtpack (and a readme) inside
+        inner = [n for n in z.namelist() if n.lower().endswith(".dtpack") and not n.startswith("__MACOSX")]
+        if len(inner) != 1:
+            raise ModError("no texture pack in this file: expected one .dtpack inside the .zip" if not inner else
+                           "this .zip has %d packs: unzip it and install them one by one" % len(inner))
+        return import_pack(arch, z.read(inner[0]))
     m = json.loads(z.read("manifest.json").decode("utf-8"))
     if m.get("format") != "dtpack":
         raise ModError("not a Division Toolkit texture pack")
     pid = new_pack(m.get("name") or "Imported pack", m.get("author", ""), m.get("description", ""))
     report = []
     for t in m.get("textures", [])[:5000]:
+        if t.get("kind") == "anim" and t.get("edit"):
+            try:
+                motion = json.loads(z.read(str(t["edit"])).decode("utf-8"))
+            except (KeyError, ValueError):
+                report.append({"target": t.get("target"), "ok": False, "problems": ["the edit's motion file is missing"]})
+                continue
+            r = add_anim_edit(arch, pid, str(t.get("target", "")), motion, str(t.get("note", "")))
+            report.append({"target": r.get("target"), "ok": r.get("ok"), "problems": r.get("problems", [])})
+            continue
+        if t.get("kind") == "anim":
+            r = add_anim(arch, pid, str(t.get("target", "")), str(t.get("source", "")), str(t.get("note", "")))
+            report.append({"target": r.get("target"), "ok": r.get("ok"), "problems": r.get("problems", [])})
+            continue
+        if t.get("kind") == "audio":
+            rel = str(t.get("file", ""))
+            try:
+                wem = z.read(rel)
+            except KeyError:
+                report.append({"target": t.get("target"), "ok": False, "problems": ["missing from the pack"]})
+                continue
+            r = add_audio(arch, pid, str(t.get("target", "")), wem, False, str(t.get("note", "")), str(t.get("source", "")))
+            report.append({"target": r.get("target"), "ok": r.get("ok"), "problems": r.get("problems", [])})
+            continue
+        if t.get("kind") == "model":
+            r = add_model(arch, pid, str(t.get("target", "")), [str(x) for x in (t.get("hide") or [])][:40], str(t.get("note", "")),
+                          [str(x) for x in (t.get("parts") or [])][:200], t.get("pieces") or [])
+            report.append({"target": r.get("target"), "ok": r.get("ok"), "problems": r.get("problems", [])})
+            continue
+        if t.get("local"):
+            report.append({"target": t.get("target"), "ok": False, "problems": ["swap from another game texture: not accepted in shared packs"]})
+            continue
         rel = str(t.get("file", ""))
         if not re.match(r"^textures/[0-9a-f]{8,40}\.dds$", rel):
             report.append({"target": t.get("target"), "ok": False, "problems": ["bad file name in pack"]})
@@ -628,6 +1008,290 @@ def set_enabled(ids):
     ok = [p for p in ids if ID_RX.match(p or "") and os.path.isdir(os.path.join(packs_dir(), p))]
     settings.update(mod_packs_enabled=ok)
     return ok
+
+
+# ------------------------------------------------------------------ pack manager (load order and conflicts)
+def _pack_bytes(pid):
+    total = 0
+    for root, _, files in os.walk(_pack_folder(pid)):
+        for fn in files:
+            try:
+                total += os.path.getsize(os.path.join(root, fn))
+            except OSError:
+                pass
+    return total
+
+
+def pack_overview():
+    """Every pack in load order (switched-on packs first, in the order they install; later packs win),
+    with the textures two or more switched-on packs both change."""
+    enabled = [p for p in settings.load().get("mod_packs_enabled", [])]
+    packs = {p["id"]: p for p in list_packs()}
+    enabled = [p for p in enabled if p in packs]
+    owners = collections.OrderedDict()
+    for pid in enabled:
+        for t in packs[pid]["textures"]:
+            owners.setdefault(t["target"], []).append(pid)
+    conflicts = [{"target": t, "packs": o, "winner": o[-1]} for t, o in owners.items() if len(o) > 1]
+    conflicts.sort(key=lambda c: (c["winner"], c["target"]))
+    out = []
+    order = enabled + sorted((p for p in packs if p not in enabled), key=lambda x: packs[x]["name"].lower())
+    for pid in order:
+        p = packs[pid]
+        targets = [t["target"] for t in p["textures"]]
+        n_models = sum(1 for t in p["textures"] if t.get("kind") == "model")
+        n_anims = sum(1 for t in p["textures"] if t.get("kind") == "anim")
+        n_audio = sum(1 for t in p["textures"] if t.get("kind") == "audio")
+        n_local = sum(1 for t in p["textures"] if t.get("local"))
+        wins = lost = shared = 0
+        for t in targets:
+            o = owners.get(t)
+            if not o or pid not in o:
+                continue
+            if len(o) > 1:
+                shared += 1
+                if o[-1] == pid:
+                    wins += 1
+                else:
+                    lost += 1
+        out.append({"id": pid, "name": p["name"], "author": p["author"], "description": p["description"],
+                    "enabled": p["enabled"], "order": p["order"], "textures": len(targets),
+                    "conflicts": shared, "wins": wins, "overridden": lost, "bytes": _pack_bytes(pid),
+                    "models": n_models, "anims": n_anims, "audio": n_audio, "local": n_local})
+    return {"packs": out, "conflicts": conflicts, "enabled": enabled,
+            "installed": bool(load_state().get("installed"))}
+
+
+def set_order(ids):
+    """Switched-on packs in load order (the last one wins a conflict). Not while mods are installed."""
+    if load_state().get("installed"):
+        raise ModError("Mods are installed right now. Restore the original files before changing the load order.")
+    return set_enabled(ids)
+
+
+# ------------------------------------------------------------------ look presets
+PRESET_RX = re.compile(r"^[^\x00-\x1f]{1,60}$")
+
+
+def presets():
+    """Saved load orders: a name and the switched-on packs in order (settings key mod_presets)."""
+    have = set(os.listdir(packs_dir())) if os.path.isdir(packs_dir()) else set()
+    out = []
+    for pr in settings.load().get("mod_presets", []):
+        ids = [i for i in pr.get("enabled", []) if i in have]
+        out.append({"name": pr.get("name", ""), "enabled": ids, "missing": len(pr.get("enabled", [])) - len(ids)})
+    return out
+
+
+def save_preset(name, ids=None):
+    name = (name or "").strip()
+    if not PRESET_RX.match(name):
+        raise ModError("Give the preset a name (up to 60 characters).")
+    ids = list(ids) if ids is not None else settings.load().get("mod_packs_enabled", [])
+    keep = [p for p in settings.load().get("mod_presets", []) if p.get("name", "").lower() != name.lower()]
+    keep.append({"name": name, "enabled": [i for i in ids if ID_RX.match(i or "")]})
+    keep.sort(key=lambda p: p["name"].lower())
+    settings.update(mod_presets=keep)
+    return presets()
+
+
+def apply_preset(name):
+    pr = next((p for p in presets() if p["name"] == name), None)
+    if not pr:
+        raise ModError("That preset no longer exists.")
+    return {"enabled": set_order(pr["enabled"]), "missing": pr["missing"]}
+
+
+def delete_preset(name):
+    settings.update(mod_presets=[p for p in settings.load().get("mod_presets", []) if p.get("name") != name])
+    return presets()
+
+
+# ------------------------------------------------------------------ Nexus page
+def _kind_counts(m):
+    c = {"textures": 0, "gear": 0, "swaps": 0, "edits": 0, "audio": 0}
+    for t in m.get("textures", []):
+        k = t.get("kind")
+        if k == "audio":
+            c["audio"] += 1
+        elif k == "anim":
+            c["edits" if t.get("edit") else "swaps"] += 1
+        elif k == "model":
+            c["gear"] += 1
+        else:
+            c["textures"] += 1
+    return c
+
+
+def _plural(n, one, many=None):
+    return "%d %s" % (n, one if n == 1 else (many or one + "s"))
+
+
+def nexus_page(arch, pid):
+    """A Nexus description (BBCode) and a short summary for a pack, written from what is in it. No checks run here:
+    Export for Nexus checks every file again."""
+    m = load_pack(pid)
+    c = _kind_counts(m)
+    parts = [x for x in (_plural(c["textures"], "texture") if c["textures"] else "",
+                         _plural(c["gear"], "gear edit") if c["gear"] else "",
+                         _plural(c["swaps"], "emote swap") if c["swaps"] else "",
+                         _plural(c["edits"], "edited emote") if c["edits"] else "",
+                         _plural(c["audio"], "sound") if c["audio"] else "") if x]
+    what = ", ".join(parts) or "nothing yet"
+    tex = [t["target"] for t in m.get("textures", []) if t.get("kind") not in ("audio", "anim")]
+    names = item_names(arch, tex) if tex else {}
+    items, seen = [], set()
+    for t in tex:
+        for n in names.get(t) or []:
+            if n not in seen:
+                seen.add(n); items.append(n)
+    others = [t.get("note") or t["target"].rsplit("/", 1)[-1] for t in m.get("textures", []) if t.get("kind") in ("audio", "anim")]
+    try:
+        from division_toolkit import VERSION as tv
+    except Exception:
+        tv = "1.5.0"
+    local = sum(1 for t in m.get("textures", []) if t.get("local"))
+    desc = (m.get("description") or "").strip()
+    lines = ["[size=5][b]%s[/b][/size]" % m.get("name", pid), ""]
+    if desc:
+        lines += [desc, ""]
+    lines += ["[b]What's in it:[/b] %s. Cosmetic only." % what,
+              "[b]Needs:[/b] [url=https://www.nexusmods.com/tomclancysthedivision/mods/29]Division Toolkit[/url] %s or newer (free)." % tv, ""]
+    if items:
+        lines += ["[size=4][b]Changes these items[/b][/size]", "[list]"] + ["[*]%s" % n for n in items[:40]]
+        if len(items) > 40:
+            lines.append("[*]…and %d more" % (len(items) - 40))
+        lines += ["[/list]", ""]
+    if others:
+        lines += ["[size=4][b]Sounds and emotes[/b][/size]", "[list]"] + ["[*]%s" % n for n in others[:30]] + ["[/list]", ""]
+    lines += ["[size=4][b]How to install[/b][/size]", "[list=1]",
+              "[*]Open [b]Pack Manager[/b] in Division Toolkit and press [b]Install a mod…[/b]. Pick this zip as you downloaded it.",
+              "[*]Switch the pack on and set its place in the load order.",
+              "[*]Press [b]Play modded[/b]. Your original files go back when the game closes, and [b]Restore[/b] puts them back any time.",
+              "[/list]", "",
+              "[size=4][b]Please read[/b][/size]", "[list]",
+              "[*]Not made or approved by Ubisoft or Massive Entertainment. Modding game files may break Ubisoft's EULA and Terms of Use and can lead to a suspension or ban. Use it at your own risk.",
+              "[*]Meant for solo PvE. Restore the original files before playing with others or in the Dark Zone.",
+              "[*]No unchanged game files are included. Gear and emote edits are recipes, rebuilt from your own copy of the game.",
+              "[*]Every file passed the toolkit's checks: same size and format, no new transparency, no glow.",
+              "[/list]", "",
+              "Made with [url=https://www.nexusmods.com/tomclancysthedivision/mods/29]Division Toolkit[/url]."]
+    summary = "%s: %s for The Division (PC). Cosmetic only, needs Division Toolkit %s." % (m.get("name", pid), what, tv)
+    if desc:
+        first = re.split(r"(?<=[.!?])\s", desc)[0]
+        if len(summary) + len(first) + 1 <= 350:
+            summary = first + " " + summary
+    return {"bbcode": "\n".join(lines), "summary": summary[:350], "local": local,
+            "tags": ["Visuals and Graphics", "Models and Textures"] + (["Audio"] if c["audio"] else []) + (["Animation"] if c["swaps"] or c["edits"] else [])}
+
+
+def item_names(arch, targets):
+    """Outfit item names that use each texture (from the Wardrobe data), so conflicts read as names, not paths."""
+    names = {t: [] for t in targets}
+    try:
+        from . import characters
+        o = characters.Outfits(arch)
+        o.ensure()
+        for it in o.data.get("items", []):
+            for m in (it.get("models") or {}).values():
+                for k in ("tex", "mask"):
+                    if m.get(k) in names and it["name"] not in names[m[k]]:
+                        names[m[k]].append(it["name"])
+    except Exception:
+        pass
+    return names
+
+
+NEXUS_README = """{name}
+{line}
+
+{description}
+
+{author_line}Made with: Division Toolkit {toolkit}
+Textures: {count} (cosmetic only: character, gear and weapon textures)
+
+HOW TO USE
+1. Install Division Toolkit {toolkit} or newer (Nexus Mods: The Division, mod 29).
+2. Open Pack Manager and press Install a mod... Pick this zip (or {file}).
+3. Switch the pack on, put it in the load order you want, then press Play modded.
+   The toolkit puts your original game files back when the game closes.
+
+PLEASE READ
+- Not made or approved by Ubisoft or Massive Entertainment. Modding game files may
+  break Ubisoft's EULA and Terms of Use and can lead to a suspension or ban.
+  Use it at your own risk.
+- Restore the original files before playing with others or in the Dark Zone.
+
+RULES THIS PACK FOLLOWS
+- Cosmetic only. No world, lighting, effects, UI or gameplay changes.
+- No new see-through parts, no glowing or much brighter textures.
+- Solo PvE only. Play modded is experimental: keep the first sessions short.
+- Contains only edited textures. Every texture was checked by the toolkit before export,
+  and none is an unchanged copy of a game file.
+
+TEXTURES
+{textures}
+"""
+
+NEXUS_BBCODE = """[size=5][b]{name}[/b][/size]
+
+{description}
+
+[b]Textures:[/b] {count} · cosmetic only (character, gear and weapon textures)
+[b]Needs:[/b] [url=https://www.nexusmods.com/tomclancysthedivision/mods/29]Division Toolkit[/url] {toolkit} or newer
+
+[size=4][b]How to install[/b][/size]
+[list=1]
+[*]Open Pack Manager in Division Toolkit and choose [b]Import pack[/b].
+[*]Switch the pack on and set its place in the load order.
+[*]Press [b]Play modded[/b]. Your original files go back when the game closes.
+[/list]
+
+[size=4][b]Safety[/b][/size]
+[list]
+[*]Cosmetic only, solo PvE. Play modded is experimental.
+[*]Every texture passed the toolkit's checks: same size and format, no new transparency, no glow.
+[/list]
+"""
+
+
+def nexus_export(arch, pid):
+    """A zip ready for Nexus: the .dtpack, a README and a BBCode description. Every texture is checked
+    again first; the export is refused if any fails (including unchanged copies of game files)."""
+    m = load_pack(pid)
+    if not m.get("textures"):
+        raise ModError("This pack has no textures yet.")
+    problems, rows = [], []
+    for t in m["textures"]:
+        if t.get("local"):
+            problems.append({"target": t["target"], "problems": ["Swap made from another game texture: stays on your PC."]})
+            continue
+        with open(os.path.join(_pack_folder(pid), *t["file"].split("/")), "rb") as f:
+            r = check_entry(arch, _with_motion(pid, t), f.read())
+        if not r["ok"]:
+            problems.append({"target": t["target"], "problems": r["problems"]})
+        rows.append(t["target"])
+    if problems:
+        return {"ok": False, "problems": problems}
+    names = item_names(arch, rows)
+    try:
+        from division_toolkit import VERSION as tv
+    except Exception:
+        tv = "1.5.0"
+    lines = []
+    for tg in rows:
+        n = names.get(tg) or []
+        lines.append("- %s%s" % (tg.rsplit("/", 1)[-1], (" (" + ", ".join(n[:4]) + ")") if n else ""))
+    fname = "%s.dtpack" % pid
+    info = dict(name=m.get("name", pid), line="=" * len(m.get("name", pid)), description=m.get("description") or "",
+                author_line=("Author: %s\n" % m["author"]) if m.get("author") else "", toolkit=tv, count=len(rows), file=fname, textures="\n".join(lines))
+    pack_name, pack_blob = export_pack(pid)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(fname, pack_blob)
+        z.writestr("README.txt", NEXUS_README.format(**info))
+        z.writestr("Nexus-description.txt", nexus_page(arch, pid)["bbcode"])
+    return {"ok": True, "name": "%s-nexus.zip" % pid, "data": buf.getvalue(), "textures": len(rows)}
 
 
 # ------------------------------------------------------------------ vanilla archive
@@ -695,12 +1359,18 @@ def collect(arch, pack_ids, progress=None, only=None):
                     dds = f.read()
                 if progress:
                     progress("checking %s" % t["target"].rsplit("/", 1)[-1])
-                r = check_replacement(arch, t["target"], dds)
+                r = check_entry(arch, _with_motion(pid, t), dds)
             except Exception as ex:
                 r = {"target": t.get("target"), "ok": False, "problems": [str(ex)]}
                 dds = None
             r = {"pack": pid, "target": r["target"], "ok": r["ok"], "problems": r["problems"]}
             report.append(r)
+            if r["ok"] and t.get("kind") == "audio":
+                # a sound goes into its file (a bank may take several): install writes the whole file
+                path = t["target"].split("#")[0]
+                _, new, _ = build_audio(arch, t["target"], dds, base=chosen[path][1] if path in chosen else None)
+                chosen[path] = (pid, new)
+                continue
             if r["ok"]:
                 if t["target"] in chosen:
                     r["notes"] = ["replaces the same texture from pack %s" % chosen[t["target"]][0]]
@@ -762,10 +1432,18 @@ def install(pack_ids, progress=None, game=None, force=False, only=None):
             raise ModError("Nothing to install: no texture passed the checks." if report else "No texture packs are switched on.")
 
         # lay out the new data
-        progress("packing %d textures" % len(items))
+        progress("packing %d item(s)" % len(items))
         jobs = []      # (fields, blob, csize, pages)
         expect = {}
         for target, pid, dds in items:
+            if target.lower().endswith((".mmb", ".anim", ".wem", ".bnk")):   # gear edit, animation swap or sound: a plain file entry, written whole
+                tag, chunks = entry_chunks(arch, target)
+                if tag != "B":
+                    raise ModError("%s: index entry not supported" % target)
+                blob, csize, pages = pack_data(dds, chunks[0])
+                jobs.append((chunks[0], blob, csize, pages))
+                expect[target] = dds
+                continue
             h, info = texture_header(arch, target)
             ninfo = textures.describe(dds[:148])
             chain = sum(s for _, _, s in textures.mip_sizes(info))
@@ -988,7 +1666,8 @@ def status(check_process=True):
     out = {"installed": bool(inst), "installed_info": inst, "vanilla": st.get("vanilla"),
            "agreement": (s.get("mods_agreement") or {}).get("version") == AGREEMENT_VERSION,
            "agreement_text": AGREEMENT, "checklist": [{"id": k, "text": t} for k, t in CHECKLIST],
-           "enabled": s.get("mod_packs_enabled", []), "session": dict(SESSION, log=list(SESSION["log"])[-60:]),
+           "enabled": s.get("mod_packs_enabled", []), "session": dict(SESSION, log=list(SESSION["log"])[-60:],
+                                                                   wait_left=max(0, round((SESSION.get("wait_until") or 0) - time.time()))),
            "rules": {"categories": list(ALLOWED.values()), "max_new_transparent": MAX_NEW_TRANSPARENT,
                      "max_luma_up": MAX_LUMA_UP, "max_bright_up": MAX_BRIGHT_UP}}
     if check_process:
@@ -1107,8 +1786,15 @@ def _session(packs, how, wait_start, only=None, rep=None):
                 _slog("game process ended - waiting up to %d s in case it starts again (Ubisoft Connect)" % RELAUNCH_GRACE)
                 SESSION["phase"] = "waiting"
                 t1 = time.time()
-                while time.time() - t1 < RELAUNCH_GRACE and not game_running():
-                    time.sleep(2)
+                SESSION["wait_until"] = t1 + RELAUNCH_GRACE
+                SESSION["restore_now"] = False
+                while time.time() - t1 < RELAUNCH_GRACE and not game_running() and not SESSION.get("restore_now"):
+                    time.sleep(1)
+                SESSION["wait_until"] = None
+                if SESSION.get("restore_now"):
+                    rep.step("Restore now pressed: not waiting for the game to start again")
+                    _slog("Restore now pressed")
+                    break
                 if not game_running() or restarts >= 5:
                     break
                 restarts += 1
@@ -1279,16 +1965,48 @@ class Handler:
             json.dump(rep, f, indent=1)
         return rep
 
+    def post_restore_now(self, b):
+        """Skip the rest of the wait after the game closed (the player has really quit)."""
+        if SESSION.get("phase") != "waiting" or game_running():
+            return {"ok": False, "message": "Nothing to skip: the toolkit isn't waiting for the game."}
+        SESSION["restore_now"] = True
+        return {"ok": True}
+
     def post_gear_install(self, b):
-        from . import gearvis
-        raise ModError(gearvis.LOCK_REASON)
+        return self.post_add_model(b)
 
     # POST
     def post_check(self, b):
         return check_replacement(self.arch(), b["target"], base64.b64decode(b["dds"]))
 
     def post_add(self, b):
-        return add_texture(self.arch(), b["id"], b["target"], base64.b64decode(b["dds"]), b.get("note", ""))
+        return add_texture(self.arch(), b["id"], b["target"], base64.b64decode(b["dds"]), b.get("note", ""), bool(b.get("local")))
+
+    def post_add_anim_edit(self, b):
+        from . import animedit
+        motion = animedit.PENDING.get(b.get("token", ""))
+        if motion is None:
+            return {"ok": False, "problems": ["Import the .glb again (the preview has expired)."]}
+        return add_anim_edit(self.arch(), b["id"], b["target"], motion, b.get("note", ""))
+
+    def post_add_anim(self, b):
+        return add_anim(self.arch(), b["id"], b["target"], b["source"], b.get("note", ""))
+
+    def post_add_model(self, b):
+        return add_model(self.arch(), b["id"], b["target"], [str(x) for x in (b.get("hide") or [])][:40], b.get("note", ""),
+                         [str(x) for x in (b.get("parts") or [])][:200], b.get("pieces") or [])
+
+    def get_pieces(self, q):
+        """Part Editor: the pieces of one part of a player clothing or gear model, and which can be moved or hidden."""
+        from . import gearvis, mesh
+        if not gearvis.GEAR_RX.match(q.get("name", "")):
+            raise ModError("Only player clothing and gear models have pieces to edit.")
+        return mesh.pieces(self.arch().read(q["name"]), q.get("part", ""))
+
+    def post_model_check(self, b):
+        """Part Editor: try a model edit (nothing is saved) and keep it for the 3D preview."""
+        new, rep = build_model(self.arch(), b["target"], [str(x) for x in (b.get("hide") or [])][:40], [str(x) for x in (b.get("parts") or [])][:200], b.get("pieces") or [])
+        return rep
 
     def post_remove(self, b):
         return remove_texture(b["id"], b["target"])
@@ -1304,6 +2022,37 @@ class Handler:
 
     def post_import(self, b):
         return import_pack(self.arch(), base64.b64decode(b["data"]))
+
+    def get_overview(self, q):
+        return pack_overview()
+
+    def post_order(self, b):
+        return {"enabled": set_order(b.get("ids") or [])}
+
+    def post_names(self, b):
+        return item_names(self.arch(), [str(x) for x in (b.get("targets") or [])][:500])
+
+    def get_nexus(self, q):
+        from .server import Response
+        r = nexus_export(self.arch(), q["id"])
+        if not r["ok"]:
+            return Response({"error": "Some textures did not pass the checks.", "problems": r["problems"]}, code=400)
+        return Response(r["data"], "application/zip", headers={"Content-Disposition": 'attachment; filename="%s"' % r["name"]})
+
+    def get_nexus_page(self, q):
+        return nexus_page(self.arch(), q["id"])
+
+    def get_presets(self, q):
+        return {"presets": presets()}
+
+    def post_preset_save(self, b):
+        return {"presets": save_preset(b.get("name"), b.get("ids"))}
+
+    def post_preset_apply(self, b):
+        return apply_preset(b.get("name"))
+
+    def post_preset_delete(self, b):
+        return {"presets": delete_preset(b.get("name"))}
 
     def post_enable(self, b):
         return {"enabled": set_enabled(b.get("ids") or [])}
@@ -1345,7 +2094,8 @@ class Handler:
         with _PREVIEW_LOCK:
             ver = max([v for v, _ in PREVIEW.values()] + [0]) + 1
             PREVIEW[b["target"]] = (ver, data)
-            while len(PREVIEW) > 6:
+            # enough for a whole outfit (Outfit Studio: up to 11 pieces, each with its colour mask), within a memory budget
+            while len(PREVIEW) > 24 or (len(PREVIEW) > 1 and sum(len(d) for _, d in PREVIEW.values()) > 192 * 1024 * 1024):
                 PREVIEW.pop(min(PREVIEW, key=lambda k: PREVIEW[k][0]))
         return {"ver": ver}
 

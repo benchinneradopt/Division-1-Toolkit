@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pack Manager - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.pm{flex:1;display:grid;grid-template-columns:380px 1fr 380px;min-height:0}
+.pm>div{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.pm>div:last-child{border-right:0}
+.sec{padding:10px 14px 4px;color:var(--dim);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.sec b{color:var(--text);letter-spacing:0;text-transform:none;font-size:12px;font-weight:400}
+.tools{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:2}
+.pk{display:grid;grid-template-columns:22px 26px 1fr auto;gap:8px;align-items:center;margin:4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#15181c;cursor:pointer;user-select:none}
+.pk:hover{background:#1b1f24}.pk.on{outline:1px solid var(--accent);background:#20252b}
+.pk.off{opacity:.6}
+.pk.drag{opacity:.35}.pk.over{border-top:2px solid var(--accent)}
+.pk .num{font:700 15px var(--mono);color:var(--accent);text-align:center}
+.pk.off .num{color:var(--dim)}
+.pk .grip{color:#59616b;cursor:grab;font-size:16px;text-align:center}
+.pk .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk .meta{color:var(--dim);font-size:12px;margin-top:1px}
+.pk .arr{display:flex;flex-direction:column;gap:2px}
+.pk .arr button{background:#22262b;border:1px solid var(--line);color:var(--dim);font-size:10px;line-height:1;padding:3px 6px;border-radius:4px;cursor:pointer}
+.pk .arr button:hover{color:var(--text);border-color:#4a525c}
+.pk input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.chip{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;margin-right:4px;white-space:nowrap}
+.c-win{background:#1d3a2a;color:#7fd3a4}.c-lose{background:#3d1f1f;color:#f09a94}.c-con{background:#3a3020;color:#f0c674}
+.hint{margin:8px 12px;padding:9px 11px;border-radius:8px;background:#1a1e23;border:1px solid var(--line);color:var(--dim);font-size:12px;line-height:1.5}
+.hint b{color:var(--text)}
+.warnbox{margin:10px 12px;background:#2a2216;border:1px solid #5a4520;border-radius:8px;padding:10px 12px;font-size:13px}
+.cf{border-bottom:1px solid #1e2227;padding:10px 14px}
+.cf .t{font:12px var(--mono);color:var(--text);word-break:break-all}
+.cf .items{color:var(--dim);font-size:12px;margin:2px 0 6px}
+.order{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.order .p{padding:3px 9px;border-radius:6px;font-size:12px;border:1px solid var(--line);background:#15181c;color:var(--dim);text-decoration:line-through;text-decoration-color:#7a4040}
+.order .p.w{color:#7fd3a4;border-color:#2c5a40;background:#16271e;text-decoration:none;font-weight:600}
+.order .sep{color:#4a525c;font-size:11px}
+.cf button{margin-left:auto}
+.det{padding:14px}
+.det h2{margin:0 0 2px}.det .sub2{color:var(--dim);font-size:12px;margin-bottom:10px}
+.det .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.det .btns>*{min-width:0;white-space:normal;letter-spacing:.5px}
+.pm>div:last-child{overflow-x:hidden}
+.tx{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid #1e2227;font-size:12px}
+.tx .f{font:12px var(--mono);flex:1;word-break:break-all}
+.tx small{color:var(--dim)}
+.empty2{padding:30px 20px;color:var(--dim);text-align:center;line-height:1.6}
+.bad{color:#f09a94}
+.playbox{margin:10px 12px 4px;padding:10px 12px;border:1px solid rgba(242,140,40,.35);border-radius:8px;background:#1a1712}
+.playbox b{display:block;font-size:14px}.playbox b.ok{color:#7fd3a4}.playbox small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.presets{margin:8px 12px 2px;display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center}
+.presets select{min-width:0}
+.nx textarea{width:100%;height:260px;font:12px var(--mono);background:#0f1114;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical;box-sizing:border-box}
+.nx .row{display:flex;gap:6px;align-items:center;margin:6px 0}
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>PACK MANAGER</span></h1><span class="status" id="hdr">load order and conflicts · the last pack in the order wins</span></header>
+<div class="pm">
+  <div>
+    <div class="playbox"><div><b id="pState">…</b><small id="pNote"></small></div>
+      <div class="pbtns"><button class="dt-small" id="pPlay">▶ Play modded…</button><button class="dt-small" id="pRestore">Restore original files</button></div>
+      <div class="pbtns" id="pWaitRow" style="display:none;grid-template-columns:1fr auto;align-items:center"><small id="pWait"></small><button class="dt-small" id="pRestoreNow" title="You have quit the game for real: put the original files back now">Restore now</button></div></div>
+    <div class="tools">
+      <button class="dt-small" id="bImport" title="A .dtpack, or the .zip you downloaded from Nexus">Install a mod…</button>
+      <button class="dt-small" id="bNew">New pack in Texture Studio</button>
+      <input type="file" id="file" accept=".dtpack,.zip" hidden>
+    </div>
+    <div id="inst"></div>
+    <div class="sec">Presets <b id="psNote"></b></div>
+    <div class="presets"><select id="psSel" title="A preset is a saved load order: which packs are on, in which order"></select>
+      <button class="dt-small" id="psApply" title="Switch on exactly these packs, in this order">Use</button>
+      <button class="dt-small" id="psSave" title="Save the packs that are on now, in this order">Save…</button>
+      <button class="dt-small" id="psDel" title="Delete this preset (the packs stay)">✕</button></div>
+    <div class="sec">Load order <b id="onCount"></b></div>
+    <div id="onList"></div>
+    <div class="hint"><b>How the order works:</b> packs install from top to bottom. When two packs change the same texture, the one lower in the list wins. Drag a pack, or use the arrows.</div>
+    <div class="sec">Switched off <b id="offCount"></b></div>
+    <div id="offList"></div>
+  </div>
+  <div>
+    <div class="sec" style="padding-top:14px">Conflicts <b id="cfCount"></b></div>
+    <div id="cfList"></div>
+  </div>
+  <div><div class="det" id="det"><div class="empty2">Pick a pack to see its textures and export it.</div></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script>
+const M = '/api/mods/';
+let OV = null, SEL = null, NAMES = {}, DRAG = null;
+const base = t => t.split('/').pop();
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const pname = id => (OV.packs.find(p => p.id === id) || {name: id}).name;
+
+async function load() {
+  OV = await api(M + 'overview');
+  const want = OV.conflicts.map(c => c.target).filter(t => !(t in NAMES));
+  if (SEL) { const p = OV.packs.find(x => x.id === SEL); if (!p) SEL = null; }
+  render();
+  if (want.length) {
+    try { Object.assign(NAMES, await api(M + 'names', {targets: want})); render(); } catch (e) {}
+  }
+}
+
+function packRow(p, i) {
+  const d = document.createElement('div');
+  d.className = 'pk' + (p.enabled ? '' : ' off') + (p.id === SEL ? ' on' : '');
+  d.dataset.id = p.id;
+  const chips = [];
+  if (p.local) chips.push(`<span class="chip c-con" title="Has swaps made from other game textures: can't be exported">local only</span>`);
+  if (p.enabled && p.conflicts) {
+    if (p.wins) chips.push(`<span class="chip c-win">wins ${p.wins}</span>`);
+    if (p.overridden) chips.push(`<span class="chip c-lose">overridden ${p.overridden}</span>`);
+  }
+  d.innerHTML = `<div class="${p.enabled ? 'grip' : ''}">${p.enabled ? '⋮⋮' : ''}</div>
+    <div class="num">${p.enabled ? i + 1 : '–'}</div>
+    <div style="min-width:0"><div class="nm">${esc(p.name)}</div>
+      <div class="meta">${(() => { const tx = p.textures - p.models - (p.anims || 0) - (p.audio || 0); return [tx ? `${tx} texture${tx === 1 ? '' : 's'}` : '', p.models ? `${p.models} gear edit${p.models === 1 ? '' : 's'}` : '', p.anims ? `${p.anims} emote swap${p.anims === 1 ? '' : 's'}` : '', p.audio ? `${p.audio} sound${p.audio === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || '0 textures'; })()} · ${kb(p.bytes)}${p.author ? ' · ' + esc(p.author) : ''}</div>
+      <div style="margin-top:4px">${chips.join('')}</div></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      ${p.enabled ? `<div class="arr"><button data-a="up" title="Move up">▲</button><button data-a="down" title="Move down">▼</button></div>` : ''}
+      <input type="checkbox" ${p.enabled ? 'checked' : ''} title="${p.enabled ? 'Switch off' : 'Switch on'}"></div>`;
+  d.onclick = e => {
+    if (e.target.matches('input')) return toggle(p.id, e.target.checked);
+    if (e.target.dataset.a) return move(p.id, e.target.dataset.a === 'up' ? -1 : 1);
+    SEL = p.id; render();
+  };
+  if (p.enabled) {
+    d.draggable = true;
+    d.ondragstart = e => { DRAG = p.id; d.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; };
+    d.ondragend = () => { DRAG = null; d.classList.remove('drag'); document.querySelectorAll('.pk.over').forEach(x => x.classList.remove('over')); };
+    d.ondragover = e => { if (DRAG && DRAG !== p.id) { e.preventDefault(); d.classList.add('over'); } };
+    d.ondragleave = () => d.classList.remove('over');
+    d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); if (!DRAG) return;
+      const ids = OV.enabled.filter(x => x !== DRAG); ids.splice(ids.indexOf(p.id), 0, DRAG); setOrder(ids); };
+  }
+  return d;
+}
+
+function render() {
+  const on = OV.packs.filter(p => p.enabled), off = OV.packs.filter(p => !p.enabled);
+  $('#inst').innerHTML = OV.installed ? `<div class="warnbox">Mods are installed in the game folder right now. Restore the original files (Texture Studio) before changing the load order.</div>` : '';
+  if ($('#psApply')) $('#psApply').disabled = !PRESETS.length || OV.installed;
+  $('#onCount').textContent = on.length ? `${on.length} switched on` : '';
+  $('#offCount').textContent = off.length ? `${off.length}` : '';
+  const ol = $('#onList'); ol.innerHTML = '';
+  on.forEach((p, i) => ol.append(packRow(p, i)));
+  if (!on.length) ol.innerHTML = '<div class="empty2">No pack is switched on. Tick a pack below to add it to the load order.</div>';
+  const fl = $('#offList'); fl.innerHTML = '';
+  off.forEach(p => fl.append(packRow(p)));
+  if (!OV.packs.length) fl.innerHTML = '<div class="empty2">No packs yet. Import a .dtpack, or make one in Texture Studio.</div>';
+  // conflicts
+  $('#cfCount').textContent = OV.conflicts.length ? `${OV.conflicts.length} texture${OV.conflicts.length === 1 ? '' : 's'} changed by more than one pack` : '';
+  const cl = $('#cfList'); cl.innerHTML = '';
+  if (!OV.conflicts.length) cl.innerHTML = `<div class="empty2">${on.length > 1 ? 'No conflicts: the switched-on packs never change the same texture.' : 'Conflicts show up here when two switched-on packs change the same texture.'}</div>`;
+  for (const c of OV.conflicts) {
+    const d = document.createElement('div'); d.className = 'cf';
+    const items = NAMES[c.target] || [];
+    const parts = c.packs.map(id => `<span class="p${id === c.winner ? ' w' : ''}">${id === c.winner ? '✓ ' : ''}${esc(pname(id))}</span>`).join('<span class="sep">→</span>');
+    d.innerHTML = `<div class="t">${esc(base(c.target))}</div>
+      <div class="items">${items.length ? 'Used by: ' + esc(items.slice(0, 5).join(', ')) + (items.length > 5 ? ` +${items.length - 5}` : '') : esc(c.target.split('/').slice(-3, -1).join(' / '))}</div>
+      <div class="order">${parts}${c.packs.slice(0, -1).map(id => `<button class="dt-small" data-win="${esc(id)}">Make “${esc(pname(id))}” win</button>`).join('')}</div>`;
+    d.querySelectorAll('[data-win]').forEach(b => b.onclick = () => makeWin(b.dataset.win, c));
+    cl.append(d);
+  }
+  renderDet();
+}
+
+function renderDet() {
+  const el = $('#det');
+  const p = SEL && OV.packs.find(x => x.id === SEL);
+  if (!p) { el.innerHTML = '<div class="empty2">Pick a pack to see its textures and export it.</div>'; return; }
+  const mine = new Map(OV.conflicts.filter(c => c.packs.includes(p.id)).map(c => [c.target, c]));
+  el.innerHTML = `<h2>${esc(p.name)}</h2>
+    <div class="sub2">${p.enabled ? `#${p.order + 1} in the load order` : 'switched off'} · ${p.textures} textures · ${kb(p.bytes)}${p.author ? ' · by ' + esc(p.author) : ''}</div>
+    ${p.description ? `<div style="font-size:13px;line-height:1.5;margin-bottom:6px">${esc(p.description)}</div>` : ''}
+    <div class="btns">
+      <button class="btn sec" id="dStudio" title="Open in Texture Studio">Edit in Studio</button>
+      <button class="btn sec" id="dExport">Export .dtpack</button>
+      <button class="btn" id="dNexus">Export for Nexus</button>
+      <button class="btn sec" id="dPage">Nexus page…</button>
+      <button class="btn sec" id="dDel">Delete…</button>
+    </div>
+    <div class="hint" style="margin:0 0 10px">“Export for Nexus” checks every texture again and makes a zip with the pack, a README and a ready-made Nexus description. Packs with an unchanged game texture or a failed check are refused.</div>
+    <div id="nexusMsg"></div>
+    <div class="sec" style="padding:6px 0">Textures</div>
+    <div id="txl"><div class="muted">Loading…</div></div>`;
+  $('#dStudio').onclick = () => DT.openPage('studio', '/studio?pack=' + encodeURIComponent(p.id), 'textures');
+  $('#dExport').onclick = async () => {
+    const r = await fetch(M + 'export?id=' + encodeURIComponent(p.id));
+    if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) {} return DT.toast(d.error || 'Export failed', true); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = p.id + '.dtpack'; a.click();
+  };
+  $('#dNexus').onclick = () => nexus(p);
+  $('#dDel').onclick = () => del(p);
+  $('#dPage').onclick = () => nexusPage(p);
+  api(M + 'packs').then(all => {
+    const full = (Array.isArray(all) ? all : all.items || []).find(x => x.id === p.id); if (!full || SEL !== p.id) return;
+    $('#txl').innerHTML = full.textures.map(t => {
+      const c = mine.get(t.target);
+      const tag = !c || !p.enabled ? '' : c.winner === p.id ? '<span class="chip c-win">wins</span>' : `<span class="chip c-lose">lost to ${esc(pname(c.winner))}</span>`;
+      const nm = NAMES[t.target];
+      return `<div class="tx"><div class="f">${esc(base(t.target))}${nm && nm.length ? `<br><small>${esc(nm.slice(0, 3).join(', '))}</small>` : ''}</div>${tag}</div>`;
+    }).join('') || '<div class="muted">No textures in this pack yet.</div>';
+  });
+}
+
+async function setOrder(ids) {
+  try { await api(M + 'order', {ids}); } catch (e) { DT.toast(e.message, true); }
+  load();
+}
+function toggle(id, on) {
+  const ids = OV.enabled.filter(x => x !== id);
+  if (on) ids.push(id);
+  setOrder(ids);
+}
+function move(id, dir) {
+  const ids = [...OV.enabled]; const i = ids.indexOf(id), j = i + dir;
+  if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]]; setOrder(ids);
+}
+function makeWin(id, c) {
+  // move the pack just below the current winner, so it installs last of the two
+  const ids = OV.enabled.filter(x => x !== id);
+  ids.splice(ids.indexOf(c.winner) + 1, 0, id); setOrder(ids);
+  DT.toast(`“${pname(id)}” now wins ${base(c.target)}. Other conflicts may change too.`);
+}
+async function nexus(p) {
+  const box = $('#nexusMsg'); box.innerHTML = '<div class="muted" style="margin-bottom:8px">Checking every texture…</div>';
+  const r = await fetch(M + 'nexus?id=' + encodeURIComponent(p.id));
+  if (r.ok) {
+    const blob = await r.blob(); const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = p.id + '-nexus.zip'; a.click();
+    box.innerHTML = `<div class="hint" style="margin:0 0 10px;color:#7fd3a4">All ${p.textures} textures passed. Saved ${esc(p.id)}-nexus.zip: upload it to Nexus and paste Nexus-description.txt into the description.</div>`;
+  } else {
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    box.innerHTML = `<div class="warnbox" style="margin:0 0 10px"><b>Not exported.</b> ${esc(d.error || 'Export failed.')}<ul style="margin:6px 0 0 16px;padding:0">${(d.problems || []).slice(0, 12).map(x => `<li><span style="font-family:var(--mono)">${esc(base(x.target))}</span>: ${esc(x.problems.join(' '))}</li>`).join('')}</ul></div>`;
+  }
+}
+async function nexusPage(p) {
+  const box = $('#nexusMsg'); box.innerHTML = '<div class="muted" style="margin-bottom:8px">Writing the page…</div>';
+  let r; try { r = await api(M + 'nexus_page?id=' + encodeURIComponent(p.id)); } catch (e) { box.innerHTML = `<div class="warnbox" style="margin:0 0 10px">${esc(e.message)}</div>`; return; }
+  box.innerHTML = `<div class="nx hint" style="margin:0 0 10px">
+    <b>Nexus page</b>, written from what's in this pack. Paste each part into the matching box on Nexus.
+    <div class="row" style="margin-top:8px"><span style="flex:1">Brief overview (up to 350 characters)</span><button class="dt-small" data-copy="sum">Copy</button></div>
+    <textarea data-k="sum" style="height:70px">${esc(r.summary)}</textarea>
+    <div class="row"><span style="flex:1">Description (BBCode)</span><button class="dt-small" data-copy="bb">Copy</button></div>
+    <textarea data-k="bb">${esc(r.bbcode)}</textarea>
+    <div style="margin-top:6px">Suggested tags: ${r.tags.map(esc).join(', ')}.${r.local ? ` <span class="bad">${r.local} swap(s) made from game textures stay on your PC and aren't in the upload.</span>` : ''} Use <b>Export for Nexus</b> for the file itself: it checks everything again.</div></div>`;
+  box.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const t = box.querySelector(`textarea[data-k="${b.dataset.copy}"]`);
+    try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); }
+    DT.toast('Copied');
+  });
+}
+// ---- presets: saved load orders
+let PRESETS = [];
+async function loadPresets(sel) {
+  try { PRESETS = (await api(M + 'presets')).presets; } catch (e) { PRESETS = []; }
+  const s = $('#psSel'), keep = sel || s.value;
+  s.innerHTML = PRESETS.length ? PRESETS.map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${p.enabled.length})</option>`).join('') : '<option value="">No presets yet</option>';
+  if (PRESETS.some(p => p.name === keep)) s.value = keep;
+  $('#psApply').disabled = $('#psDel').disabled = !PRESETS.length;
+  $('#psNote').textContent = PRESETS.length ? '' : 'save a load order to switch back in one click';
+}
+$('#psApply').onclick = async () => {
+  const name = $('#psSel').value; if (!name) return;
+  try { const r = await api(M + 'preset_apply', {name}); DT.toast(`Using “${name}”: ${r.enabled.length} pack(s) on${r.missing ? `, ${r.missing} no longer installed` : ''}`, !!r.missing); }
+  catch (e) { DT.toast(e.message, true); }
+  load();
+};
+$('#psSave').onclick = async () => {
+  if (!OV.enabled.length) return DT.toast('Switch on the packs you want first, in the order you want.', true);
+  const name = prompt('Name of this preset (the packs that are on now, in this order):', $('#psSel').value || 'My look');
+  if (!name) return;
+  try { await api(M + 'preset_save', {name, ids: OV.enabled}); DT.toast(`Saved “${name}”`); } catch (e) { return DT.toast(e.message, true); }
+  loadPresets(name.trim());
+};
+$('#psDel').onclick = async () => {
+  const name = $('#psSel').value; if (!name || !confirm(`Delete the preset “${name}”? The packs themselves stay.`)) return;
+  try { await api(M + 'preset_delete', {name}); } catch (e) { DT.toast(e.message, true); }
+  loadPresets();
+};
+async function del(p) {
+  if (!confirm(`Delete “${p.name}”? It moves to the toolkit's trash folder.`)) return;
+  try { await api(M + 'delete', {id: p.id}); SEL = null; DT.toast('Pack moved to trash'); } catch (e) { DT.toast(e.message, true); }
+  load();
+}
+$('#bImport').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  try {
+    const r = await api(M + 'import', {data: b64(new Uint8Array(await f.arrayBuffer()))});
+    SEL = r.id; DT.toast(`Imported: ${r.added} texture(s)${r.rejected ? `, ${r.rejected} left out by the checks` : ''}`, !!r.rejected);
+  } catch (x) { DT.toast('Could not import: ' + x.message, true); }
+  load();
+};
+$('#bNew').onclick = () => DT.openPage('studio', '/studio', 'textures');
+async function playState() {
+  let st; try { st = await api(M + 'status'); } catch (e) { return setTimeout(playState, 6000); }
+  const s = st.session, busy = ['installing', 'waiting', 'running', 'checking', 'restoring'].includes(s.phase);
+  const on = (OV && OV.packs || []).filter(p => p.enabled), n = on.reduce((a, p) => a + (p.textures || 0), 0);
+  let label, note;
+  if (busy) { label = {installing: 'Installing mods…', waiting: 'Waiting for the game to start…', running: 'Game running with mods', checking: 'Checking for crash reports…', restoring: 'Restoring original files…'}[s.phase]; note = s.message || ''; }
+  else if (st.installed) { label = '⚠ Mods are installed'; note = st.game_running ? 'Close the game, then press Restore.' : 'Press Restore original files.'; }
+  else if (st.game_running) { label = 'Game running (original files)'; note = 'Close the game before playing modded.'; }
+  else { label = '✓ Game files are original'; note = on.length ? `${on.length} ${on.length === 1 ? 'mod' : 'mods'} on. Play modded installs them, starts the game and puts the originals back when it closes.` : 'Install a mod or switch one on below, then Play modded.'; }
+  $('#pState').textContent = label; $('#pState').className = !busy && !st.installed ? 'ok' : '';
+  $('#pNote').textContent = note;
+  $('#pPlay').disabled = busy || st.installed || st.game_running || !on.length;
+  $('#pRestore').disabled = busy || !st.installed || st.game_running;
+  const waiting = s.phase === 'waiting' && s.wait_left > 0;
+  $('#pWaitRow').style.display = waiting ? '' : 'none';
+  if (waiting) $('#pWait').textContent = `Game closed. Restoring in ${s.wait_left} s (in case it starts again).`;
+  setTimeout(playState, waiting ? 1000 : busy ? 1500 : 4000);
+}
+$('#pPlay').onclick = () => DT.openPage('studio', '/studio?play=1', 'textures');
+$('#pRestoreNow').onclick = async () => { try { const r = await api(M + 'restore_now', {}); if (!r.ok) DT.toast(r.message, true); else $('#pWaitRow').style.display = 'none'; } catch (e) { DT.toast(e.message, true); } };
+$('#pRestore').onclick = async () => { try { const r = await api(M + 'restore', {}); DT.toast(r.restored ? 'Original files restored' : r.message); } catch (e) { DT.toast(e.message, true); } };
+const qs = new URLSearchParams(location.search); if (qs.get('pack')) SEL = qs.get('pack');
+(async () => { await DT.mount('textures', $('header')); await load(); loadPresets(); playState(); })();
+setInterval(() => { if (!document.hidden && !DRAG) load(); }, 8000);
+</script>
+</body>
+</html>

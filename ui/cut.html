@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E3 & Cut Content - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.cc{flex:1;display:grid;grid-template-columns:290px 1fr 400px;min-height:0}
+.cc>div{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.cc>div:last-child{border-right:0}
+.g{padding:9px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid #1c2025}
+.g:hover{background:#1c2025}.g.on{background:#262b31;border-left-color:var(--accent)}
+.g b{display:block;font-size:13px}.g small{color:var(--dim);font-size:12px}
+.vchips{display:flex;gap:4px;margin-top:4px}
+.v{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+.v-yes{background:#1d3a2a;color:#7fd3a4}.v-maybe,.v-later{background:#3a3020;color:#f0c674}.v-no{background:#2a2d31;color:#9aa3ad}
+.top{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.top input{flex:1}
+.lead{padding:10px 14px;color:#c8ced5;font-size:13px;line-height:1.5;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:70px 1fr;gap:10px;padding:7px 14px;border-bottom:1px solid #1c2025;cursor:pointer;align-items:center;font-size:13px}
+.row:hover{background:#1c2025}.row.on{background:#262b31}
+.row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n small{color:var(--dim);font:11px var(--mono)}
+.det{padding:14px}
+.det h2{margin:0 0 4px;font-size:16px;word-break:break-all}
+.det .path{font:11px var(--mono);color:var(--dim);word-break:break-all;margin-bottom:10px}
+.verdict{border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px;line-height:1.5}
+.verdict b{display:block;font-size:14px;margin-bottom:3px}
+.vd-yes{background:#16271e;border:1px solid #2c5a40}.vd-no{background:#1c1f23;border:1px solid var(--line)}.vd-maybe,.vd-later{background:#2a2216;border:1px solid #5a4520}
+.pv{background:#0b0c0f;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.pv canvas{max-width:100%;max-height:300px;background:repeating-conic-gradient(#1a1d21 0 25%,#22262b 0 50%) 0 0/14px 14px}
+.pv iframe{width:100%;height:330px;border:0;display:block}
+.opt{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #1e2227;font-size:13px}
+.opt span{flex:1}
+.empty2{padding:40px 20px;color:var(--dim);text-align:center;line-height:1.6}
+.note{font-size:12px;color:var(--dim);line-height:1.5}
+.ok{color:#7fd3a4}.bad{color:#f09a94}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>E3 &amp; CUT CONTENT</span></h1><span class="status">what's left in the files · can it go in the game, and if not, why not</span></header>
+<div class="cc">
+  <div id="groups"><div class="empty2">Scanning the game files…</div></div>
+  <div>
+    <div class="top"><input type="search" id="q" placeholder="Search in this group"></div>
+    <div id="items"></div>
+  </div>
+  <div><div class="det" id="det"><div class="empty2">Pick something to see it and the verdict.</div></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/dds.js"></script>
+<script src="/static/bcenc.js"></script>
+<script>
+const M = '/api/mods/';
+const VL = {yes: 'Yes', maybe: 'Maybe', later: 'Later', no: 'No'};
+let DATA = null, G = null, SEL = null, PACKS = [];
+const base = n => n.split('/').pop();
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function load() {
+  DATA = await api('/api/cut/list');
+  const el = $('#groups');
+  el.innerHTML = DATA.groups.map(g => {
+    const c = {}; g.items.forEach(i => c[i.verdict] = (c[i.verdict] || 0) + 1);
+    return `<div class="g" data-g="${g.id}"><b>${esc(g.title)}</b><small>${g.total} item${g.total === 1 ? '' : 's'}${g.total > g.items.length ? ` (first ${g.items.length})` : ''}</small>
+      <div class="vchips">${['yes', 'maybe', 'later', 'no'].filter(k => c[k]).map(k => `<span class="v v-${k}">${VL[k]} ${c[k]}</span>`).join('')}</div></div>`;
+  }).join('');
+  $$('.g', el).forEach(d => d.onclick = () => pickGroup(d.dataset.g));
+  pickGroup(DATA.groups[0].id);
+}
+function pickGroup(id) {
+  G = DATA.groups.find(g => g.id === id); SEL = null;
+  $$('.g').forEach(d => d.classList.toggle('on', d.dataset.g === id));
+  drawItems();
+  $('#det').innerHTML = `<div class="empty2">${esc(G.blurb)}<br><br>Pick something to see it and the verdict.</div>`;
+}
+function drawItems() {
+  const q = $('#q').value.toLowerCase();
+  const list = G.items.filter(i => !q || (i.name + ' ' + (i.slot || '')).toLowerCase().includes(q));
+  $('#items').innerHTML = `<div class="lead">${esc(G.blurb)}</div>` + list.map((i, k) => `<div class="row${SEL === i ? ' on' : ''}" data-k="${G.items.indexOf(i)}">
+      <span class="v v-${i.verdict}">${VL[i.verdict]}</span>
+      <div class="n">${esc(i.kind === 'item' ? i.name : base(i.name))}<br><small>${esc(i.kind === 'item' ? (i.slot || '') : i.name.split('/').slice(-3, -1).join('/'))}</small></div></div>`).join('');
+  $$('.row').forEach(d => d.onclick = () => pick(G.items[+d.dataset.k]));
+}
+async function drawTex(cv, name) {
+  const r = await fetch('/api/tex/data?' + new URLSearchParams({name, max: 1024}));
+  if (!r.ok) throw new Error('could not read the texture');
+  const ab = await r.arrayBuffer(), info = DDS.parse(ab);
+  let mip = 0; while (info.levels[mip + 1] && Math.max(info.levels[mip].width, info.levels[mip].height) > 1024) mip++;
+  const L = info.levels[mip]; cv.width = L.width; cv.height = L.height;
+  cv.getContext('2d').putImageData(new ImageData(DDS.decode(ab, info, mip), L.width, L.height), 0, 0);
+}
+async function pick(it) {
+  SEL = it; drawItems();
+  const el = $('#det');
+  const title = it.kind === 'item' ? it.name : base(it.name);
+  let preview = '';
+  if (it.kind === 'item') preview = `<div class="pv"><iframe src="/models?${new URLSearchParams({embed: 1, agent: (it.sexes || ['male'])[0], try: it.id, solo: 1})}"></iframe></div>
+    ${(it.textures || []).length ? `<div class="row" style="gap:6px;margin:6px 0"><a class="dt-small" href="/?${new URLSearchParams({open: it.textures.join('|'), label: it.name})}" target="_blank">Open its textures in Texture Viewer</a>${it.standIn ? '<span class="note">Colours in 3D are stand-ins: the game data has no palette for this piece; its colour zones are in the mask texture.</span>' : ''}</div>` : ''}`;
+  else if (/\.mmb$/i.test(it.name)) preview = `<div class="pv"><iframe src="/models?${new URLSearchParams({embed: 1, model: it.name})}"></iframe></div>
+    <div class="row" style="gap:6px;margin:6px 0"><a class="dt-small" href="/?${new URLSearchParams({q: base(it.name).replace(/\.mmb$/i, ''), label: base(it.name)})}" target="_blank">Find its textures in Texture Viewer</a><span class="note">Parts drawn plain grey have no texture in the game files (left unfinished).</span></div>`;
+  else if (/\.dds$/i.test(it.name)) preview = `<div class="pv"><canvas id="cv"></canvas><div class="note" id="cvNote"></div></div>`;
+  else preview = `<div class="pv note" style="padding:18px">${it.kind === 'anim' ? 'Facial animation (.fanim). The Model Viewer plays body animations (.anim); face animations are not decoded yet.' : it.kind === 'camera' ? 'Cutscene camera path (no picture).' : 'Game logic or rules file (text, no picture). Open it in the Toolkit to read it.'}</div>`;
+  el.innerHTML = `<h2>${esc(title)}</h2><div class="path">${esc(it.kind === 'item' ? (it.slot || '') + ' · ' + it.id : it.name)}</div>
+    ${preview}
+    <div class="verdict vd-${it.verdict}"><b>${it.verdict === 'yes' ? 'Yes: as a texture swap' : it.verdict === 'later' ? 'Later' : it.verdict === 'maybe' ? 'Maybe' : 'No'}</b>${esc(it.reason)}</div>
+    <div id="swap"></div>`;
+  if ($('#cv')) drawTex($('#cv'), it.name).catch(e => $('#cvNote').textContent = e.message);
+  if (it.verdict === 'yes') drawSwap(it);
+}
+function drawSwap(it) {
+  const opts = it.kind === 'item' ? it.onto.map(o => ({label: `${o.name} (${o.sex === 'female' ? 'F' : 'M'})`, source: o.source, target: o.target, preview: {agent: o.sex, try: o.id}, onto: o.name}))
+    : (it.targets || []).map(t => ({label: base(t), source: it.name, target: t, preview: null, onto: base(t)}));
+  $('#swap').innerHTML = `<div class="note" style="margin:4px 0 6px">Make the swap: pick what to put it on. It's built from your own game files, checked, shown on the 3D model, and saved to a pack marked <b>local</b>: it can't be exported or shared.</div>
+    ${opts.slice(0, 20).map((o, k) => `<div class="opt"><span>${esc(o.label)}</span><button class="dt-small main" data-k="${k}">Make swap</button></div>`).join('')}
+    <div class="res" id="swres" style="font-size:12px;margin-top:8px"></div>`;
+  $$('#swap [data-k]').forEach(b => b.onclick = () => makeSwap(it, opts[+b.dataset.k]));
+}
+async function makeSwap(it, o) {
+  const res = $('#swres'); res.innerHTML = '<span class="muted">Building the swap from your game files…</span>';
+  try {
+    const T = await api(M + 'eligible?name=' + encodeURIComponent(o.target));
+    if (!T.ok) throw new Error(T.reason);
+    const ab = await (await fetch(M + 'original?name=' + encodeURIComponent(o.source))).arrayBuffer(), info = DDS.parse(ab);
+    const src = document.createElement('canvas'); src.width = info.width; src.height = info.height;
+    src.getContext('2d').putImageData(new ImageData(DDS.decode(ab, info, 0), info.width, info.height), 0, 0);
+    const c = document.createElement('canvas'); c.width = T.width; c.height = T.height;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, T.width, T.height);
+    const px = g.getImageData(0, 0, T.width, T.height).data;
+    const dds = await BCEnc.encodeDDS(unb64(T.header), T.format, px, T.width, T.height, T.mips, p => res.innerHTML = `<span class="muted">Encoding ${Math.round(p * 100)}%</span>`);
+    const chk = await api(M + 'check', {target: o.target, dds: b64(dds)});
+    if (!chk.ok) { res.innerHTML = `<span class="bad">✕ ${esc(chk.problems.join(' '))}</span>`; return; }
+    await api(M + 'preview', {target: o.target, dds: b64(dds)});
+    if (o.preview) {
+      const f = $('#det iframe'); if (f) f.src = '/models?' + new URLSearchParams({embed: 1, agent: o.preview.agent, try: o.preview.try, preview: o.target});
+    }
+    if (!PACKS.length) PACKS = await api(M + 'packs');
+    res.innerHTML = `<span class="ok">✓ Passes the checks${o.preview ? ' · shown on the agent wearing ' + esc(o.onto) : ''}.</span>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px"><select id="swPack">${PACKS.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}<option value="__new" selected>+ New pack “Cut content swaps”</option></select><button class="btn sec" id="swSave">Save</button></div>`;
+    $('#swSave').onclick = async () => {
+      let id = $('#swPack').value;
+      if (id === '__new') { id = (await api(M + 'new', {name: 'Cut content swaps', description: 'Swaps made in E3 & Cut Content. Local only.'})).id; PACKS = await api(M + 'packs'); }
+      const r = await api(M + 'add', {id, target: o.target, dds: b64(dds), local: true, note: `swap: ${it.kind === 'item' ? it.name : base(it.name)} on ${o.onto}`});
+      if (r.ok) { DT.toast('Saved (local only). Switch the pack on in Pack Manager.'); res.innerHTML += '<div class="ok" style="margin-top:6px">Saved.</div>'; }
+      else DT.toast(r.problems.join(' '), true);
+    };
+  } catch (e) { res.innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+$('#q').oninput = () => G && drawItems();
+(async () => { await DT.mount('textures', $('header')); load().catch(e => $('#groups').innerHTML = `<div class="empty2 bad">${esc(e.message)}</div>`); })();
+</script>
+</body>
+</html>

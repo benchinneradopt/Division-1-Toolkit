@@ -160,6 +160,10 @@ class SetupGuide(QWidget):
                 ("web", T("Page engine"), T("Shows every tool inside this window.")),
                 ("vgm", T("vgmstream (optional)"), T("Plays sounds and saves them as .wav in the Audio Browser. "
                                                 "Free, from its official GitHub release.")),
+                ("wwise", T("Wwise (optional)"), T("Needed only for Replace audio: turns your own sound files into the "
+                                                   "game's audio format. Free from Audiokinetic (free account).")),
+                ("blender", T("Blender (optional)"), T("Needed only to edit emotes: you change the poses in Blender, the "
+                                                       "toolkit brings them back. Free and open source (blender.org or Steam).")),
                 ("steam", "Steam", T("Lets the Play button start the game."))]
         for r, (key, name, desc) in enumerate(rows):
             n = QLabel(name)
@@ -176,6 +180,24 @@ class SetupGuide(QWidget):
         self.vgm_btn = QPushButton(T("Install…"), objectName="btn")
         self.vgm_btn.clicked.connect(self.install_vgm)
         g.addWidget(self.vgm_btn, 2, 3, Qt.AlignTop)
+        wb = QHBoxLayout()
+        wb.setSpacing(6)
+        self.ww_btn = QPushButton(T("Install…"), objectName="btn")
+        self.ww_btn.clicked.connect(self.install_wwise)
+        self.ww_find = QPushButton(T("Locate…"), objectName="btn")
+        self.ww_find.clicked.connect(self.locate_wwise)
+        wb.addWidget(self.ww_btn)
+        wb.addWidget(self.ww_find)
+        g.addLayout(wb, 3, 3, Qt.AlignTop)
+        bb = QHBoxLayout()
+        bb.setSpacing(6)
+        self.bl_btn = QPushButton(T("Install…"), objectName="btn")
+        self.bl_btn.clicked.connect(self.install_blender)
+        self.bl_find = QPushButton(T("Locate…"), objectName="btn")
+        self.bl_find.clicked.connect(self.locate_blender)
+        bb.addWidget(self.bl_btn)
+        bb.addWidget(self.bl_find)
+        g.addLayout(bb, 4, 3, Qt.AlignTop)
         fl.addLayout(g)
         l.addWidget(f)
         l.addStretch(1)
@@ -204,6 +226,16 @@ class SetupGuide(QWidget):
         else:
             R["vgm"].setText(T("<span style='color:%s'>not installed</span>") % DIM)
             self.vgm_btn.show()
+        ww = self.wwise()
+        R["wwise"].setText(T("<span style='color:%s'>✓ installed</span>") % OK if ww else
+                           T("<span style='color:%s'>not installed</span>") % DIM)
+        self.ww_btn.setVisible(not ww)
+        self.ww_find.setVisible(not ww)
+        bl = self.blender()
+        R["blender"].setText(T("<span style='color:%s'>✓ installed</span>") % OK if bl else
+                             T("<span style='color:%s'>not installed</span>") % DIM)
+        self.bl_btn.setVisible(not bl)
+        self.bl_find.setVisible(not bl)
         game = settings.load().get("game") or settings.find_game() or ""
         sp = steam_path()
         if sp or "steamapps" in game.lower():
@@ -230,6 +262,92 @@ class SetupGuide(QWidget):
             except Exception as ex:
                 self.sig.done.emit("", str(ex))
         threading.Thread(target=work, daemon=True).start()
+
+    def wwise(self):
+        from dtcore import wwise
+        return wwise.find_wwise(settings.load().get("wwise"))
+
+    def install_wwise(self):
+        from dtcore import wwise
+        if QMessageBox.question(self, T("Install Wwise?"),
+                                T("Replace audio needs Wwise, Audiokinetic's free audio tool: it is the only program that "
+                                  "can make the game's sound format.\n\nAudiokinetic hands it out through their launcher "
+                                  "with a free account, so the toolkit can't download it for you. Open their download "
+                                  "page now?\n%s\n\nIn the launcher, install any recent Wwise version with the Authoring "
+                                  "tools for Windows. The toolkit finds it on its own afterwards.") % wwise.WWISE_PAGE) != QMessageBox.Yes:
+            return
+        import webbrowser
+        webbrowser.open(wwise.WWISE_PAGE)
+        self.tool_rows["wwise"].setText(T("<span style='color:%s'>download page opened: install it, then come back "
+                                          "(this updates on its own)</span>") % DIM)
+        self._ww_wait = 0
+        self._ww_poll()
+
+    def _ww_poll(self):
+        from PySide6.QtCore import QTimer
+        if self.wwise():
+            self.refresh_tools()
+            return
+        self._ww_wait += 1
+        if self._ww_wait < 360:            # look again every 5 s for half an hour
+            QTimer.singleShot(5000, self._ww_poll)
+
+    def locate_wwise(self):
+        from dtcore import wwise
+        start = os.environ.get("ProgramFiles(x86)") or os.environ.get("ProgramFiles") or ""
+        p, _ = QFileDialog.getOpenFileName(self, T("Pick WwiseConsole.exe"), start, "WwiseConsole (WwiseConsole*);;*")
+        if not p:
+            return
+        try:
+            exe = wwise.check_console(p)
+        except Exception as ex:
+            QMessageBox.warning(self, T("Not WwiseConsole"), str(ex))
+            return
+        settings.update(wwise=exe)
+        self.refresh_tools()
+
+    def blender(self):
+        from dtcore import blender
+        return blender.find(settings.load().get("blender"))
+
+    def install_blender(self):
+        from dtcore import blender
+        if QMessageBox.question(self, T("Install Blender?"),
+                                T("Editing emotes needs Blender: the toolkit doesn't edit animations itself. You change the "
+                                  "poses in Blender, then the toolkit checks your edit and brings it into the game.\n\n"
+                                  "Blender is free and open source. Install it yourself from blender.org (or Steam); the "
+                                  "toolkit doesn't download it. Open the download page now?\n%s\n\nThe toolkit finds "
+                                  "Blender on its own once it is installed.") % blender.PAGE) != QMessageBox.Yes:
+            return
+        import webbrowser
+        webbrowser.open(blender.PAGE)
+        self.tool_rows["blender"].setText(T("<span style='color:%s'>download page opened: install it, then come back "
+                                            "(this updates on its own)</span>") % DIM)
+        self._bl_wait = 0
+        self._bl_poll()
+
+    def _bl_poll(self):
+        from PySide6.QtCore import QTimer
+        if self.blender():
+            self.refresh_tools()
+            return
+        self._bl_wait += 1
+        if self._bl_wait < 360:
+            QTimer.singleShot(5000, self._bl_poll)
+
+    def locate_blender(self):
+        from dtcore import blender
+        start = os.environ.get("ProgramFiles") or ""
+        p, _ = QFileDialog.getOpenFileName(self, T("Pick blender.exe"), start, "Blender (blender*);;*")
+        if not p:
+            return
+        try:
+            exe = blender.check(p)
+        except Exception as ex:
+            QMessageBox.warning(self, T("Not Blender"), str(ex))
+            return
+        settings.update(blender=exe)
+        self.refresh_tools()
 
     def _vgm_done(self, exe, err):
         self.vgm_btn.setEnabled(True)
@@ -355,6 +473,10 @@ class SetupGuide(QWidget):
         lines = [("✓", OK, T("Game: ") + game) if game else ("⚠", WARN, T("Game: not set yet (Settings)")),
                  ("✓", OK, T("Output: ") + (out or "")),
                  ("✓", OK, T("Audio playback: vgmstream installed")) if self.vgm() else
-                 ("–", DIM, T("Audio playback: skipped (install it later from the Audio Browser)"))]
+                 ("–", DIM, T("Audio playback: skipped (install it later from the Audio Browser)")),
+                 ("✓", OK, T("Replace audio: Wwise installed")) if self.wwise() else
+                 ("–", DIM, T("Replace audio: skipped (Wwise is optional; the Audio Browser asks for it when you need it)")),
+                 ("✓", OK, T("Edit emotes: Blender installed")) if self.blender() else
+                 ("–", DIM, T("Edit emotes: skipped (Blender is optional; the Animation Viewer asks for it when you need it)"))]
         self.summary.setText("<br>".join("<span style='color:%s'>%s</span>&nbsp;&nbsp;%s" % (c, m, t.replace("&", "&amp;"))
                                          for m, c, t in lines))

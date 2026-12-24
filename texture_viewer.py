@@ -17,15 +17,27 @@ from dtcore.server import App, Response
 from dtcore import textures
 from dtcore.categories import category, subgroup, LABELS, CATEGORIES
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 APP = App("textures", VERSION, "textures.html")
 APP.pages["/studio"] = "studio.html"
 APP.pages["/gear"] = "gear.html"
 APP.pages["/models"] = "models.html"
+APP.pages["/anims"] = "models.html"       # the Animation Viewer: the same 3D view in animation mode
 APP.pages["/wardrobe"] = "wardrobe.html"
-from dtcore import mods, modelview  # noqa: E402
+APP.pages["/packs"] = "packs.html"
+APP.pages["/tracker"] = "tracker.html"
+APP.pages["/outfits"] = "outfits.html"
+APP.pages["/cut"] = "cut.html"
+APP.pages["/loot"] = "loot.html"
+APP.pages["/codex"] = "codex.html"
+from dtcore import mods, modelview, tracker, cutcontent, loot, codex, anim  # noqa: E402
 APP.extra.append(mods.Handler(APP).handle)
+APP.extra.append(tracker.Handler().handle)
 APP.extra.append(modelview.Handler(lambda: index().a).handle)
+APP.extra.append(cutcontent.Handler(lambda: index().a).handle)
+APP.extra.append(loot.Handler(lambda: index().a).handle)
+APP.extra.append(codex.Handler(lambda: index().a).handle)
+APP.extra.append(anim.Handler(lambda: index().a).handle)
 
 KINDS = [  # (id, label, regex on file name)
     ("d", "Diffuse / colour", r"(_d|_diffuse|_col|_albedo)(\d*|_\w{1,3})?\.dds$"),
@@ -269,6 +281,83 @@ def upload_png(b):
     with open(p, "wb") as f:
         f.write(data)
     return {"saved": p}
+
+
+@APP.post("/api/models/save_glb")
+def save_glb(b):
+    """A .glb the Model Viewer built from what it shows -> output/models_gltf/<name>.glb (for your own use)."""
+    data = b["data"]
+    if data[:4] != b"glTF" or len(data) > 512 << 20:
+        raise ValueError("not a .glb file")
+    name = re.sub(r"[^\w.-]+", "_", b["query"].get("name", "model"))[:80].strip("._") or "model"
+    d = os.path.join(out_dir(), "models_gltf")
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, name + ".glb")
+    k = 2
+    while os.path.exists(p):
+        p = os.path.join(d, "%s_%d.glb" % (name, k))
+        k += 1
+    with open(p, "wb") as f:
+        f.write(data)
+    return {"saved": p, "folder": d}
+
+
+@APP.get("/api/blender")
+def blender_status(q):
+    from dtcore import blender
+    return {"blender": blender.find(APP.settings.get("blender")), "page": blender.PAGE}
+
+
+@APP.post("/api/blender/set")
+def blender_set(b):
+    """Save where Blender is (the program or its folder). Empty: look again in the usual places."""
+    from dtcore import blender
+    p = (b.get("path") or "").strip().strip('"')
+    if p:
+        APP.save_settings(blender=blender.check(p))
+    return {"blender": blender.find(APP.settings.get("blender"))}
+
+
+@APP.post("/api/blender/open_page")
+def blender_page(b):
+    """Open blender.org's download page in the web browser (fixed address)."""
+    import webbrowser
+    from dtcore import blender
+    webbrowser.open(blender.PAGE)
+    return {"opened": blender.PAGE}
+
+
+@APP.post("/api/anim/import_edit")
+def anim_import_edit(b):
+    """Edited emote: your .glb (raw body) on the emote in ?target=. Returns the new clip to preview, the report and a
+    token for Add to pack. Nothing is saved yet."""
+    from dtcore import animedit, mods
+    from dtcore.server import Response
+    target = b["query"].get("target", "")
+    a = index().a
+    if not target.endswith(".anim") or target not in a.entries:
+        return Response({"error": "no such animation"}, code=404)
+    try:
+        T = anim.parse(a.read(target))
+        bones, info = animedit.motion_from_glb(b["data"], T, animedit.skeleton_rest(a, target))
+        changed = animedit.changed_bones(T, bones, dev=info.pop("dev"))
+        if not changed:
+            return Response({"error": "No bone in the .glb turns differently from this emote, so there is nothing to "
+                             "import. Edit the pose keys in Blender, then export again."}, code=422)
+        motion = animedit.recipe(T, bones, changed)
+    except (animedit.EditError, anim.AnimError, ValueError, KeyError, IndexError, struct.error) as ex:
+        return Response({"error": str(ex)}, code=422)
+    new, rep = mods.build_anim_edit(a, target, motion)
+    rep["info"] = info
+    rep["changed"] = changed
+    rep["unused"] = sorted(n for n in changed if n in set(rep.get("bones_kept", [])) | set(rep.get("bones_still", [])))
+    if new is None:
+        return Response(dict(rep, error=" ".join(rep["problems"]) or "could not build the edit"), code=422)
+    out = anim.Handler.to_json(anim.parse(new), target)
+    out["report"] = rep
+    out["token"] = animedit.remember(motion)
+    out["label"] = "%s, edited" % anim.describe(target)["label"]
+    return out
 
 
 def preload():

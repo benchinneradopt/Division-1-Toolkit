@@ -20,6 +20,14 @@
 #side .acts{display:grid;gap:6px}
 audio{width:100%;margin-top:8px}
 #vgmBox input{width:100%;margin:6px 0}
+#repModal,#wwModal{position:fixed;inset:0;background:rgba(10,11,13,.82);z-index:66;display:none;align-items:center;justify-content:center}
+#repModal.open,#wwModal.open{display:flex}
+#repModal .box,#wwModal .box{background:#1a1d21;border:1px solid var(--line);border-radius:10px;padding:22px;width:580px;max-width:94vw}
+#repModal h2,#wwModal h2{font-size:17px;margin:0 0 8px}
+#repModal p,#wwModal p{color:var(--dim);margin:0 0 12px;font-size:13px}
+#repModal .row,#wwModal .row{justify-content:flex-end;gap:8px}
+#repDrop{border:1px dashed var(--line);border-radius:8px;padding:16px;text-align:center;color:var(--dim);margin-bottom:10px;cursor:pointer}
+#repDrop.on{border-color:var(--accent);color:var(--fg)}
 #vgmModal{position:fixed;inset:0;background:rgba(10,11,13,.82);z-index:65;display:none;align-items:center;justify-content:center}
 #vgmModal.open{display:flex}
 #vgmModal .box{background:#1a1d21;border:1px solid var(--line);border-radius:10px;padding:22px;width:560px;max-width:94vw}
@@ -48,6 +56,7 @@ audio{width:100%;margin-top:8px}
     </div>
     <div class="sec acts">
       <button class="btn" id="playBtn" disabled>▶ Play</button>
+      <button class="btn sec" id="repBtn" disabled title="Swap this sound for one of your own files (needs Wwise)">⇄ Replace audio…</button>
       <div class="row" style="gap:6px"><button class="btn sec" id="wemBtn" disabled style="flex:1">Export .wem</button><button class="btn sec" id="wavBtn" disabled style="flex:1">Export .wav</button></div>
       <button class="btn sec" id="addBtn" disabled>Add to selection</button>
       <button class="btn sec" id="pinBtn" disabled title="Pin this sound in your project">☆ Project</button>
@@ -78,6 +87,24 @@ audio{width:100%;margin-top:8px}
   <p>Already have it? Pick <span class="mono">vgmstream-cli.exe</span> in the vgmstream box on the right instead.</p>
   <div id="vgmJob" class="muted" style="font-size:12px;margin-bottom:10px"></div>
   <div class="row"><button class="btn sec" id="vgmCancel">Not now</button><button class="btn" id="vgmGet">Download vgmstream</button></div>
+</div></div>
+<div id="repModal"><div class="box">
+  <h2>Replace audio</h2>
+  <p>Swap <b id="repName"></b> for a sound of your own. Your file is converted to the game's format (Wwise Vorbis) and made to fit the original's space (<span id="repRoom"></span>, <span id="repLen"></span>): first by lowering the quality, then by trimming the end with a short fade. It goes into a mod pack; install it with <b>Play with mods</b>, and Restore puts the original back.</p>
+  <div id="repDrop">Drop a sound file here or click to choose<br><span class="muted" style="font-size:12px" id="repTypes"></span></div>
+  <input type="file" id="repFile" style="display:none">
+  <div class="row" style="justify-content:flex-start;margin-bottom:10px"><span class="muted" style="font-size:12px">Pack</span><select id="repPack" style="flex:1"></select></div>
+  <p style="font-size:12px">Use sounds you made or have the rights to. Packs with sounds you share go out with your converted file only, never the game's audio.</p>
+  <div id="repJob" class="muted" style="font-size:12px;margin-bottom:10px"></div>
+  <div class="row"><button class="btn sec" id="repCancel">Close</button><button class="btn" id="repGo" disabled>Replace</button></div>
+</div></div>
+<div id="wwModal"><div class="box">
+  <h2>Wwise is needed to replace audio</h2>
+  <p>This setup needs <b>Wwise</b> installed in order to replace audio formats in the game. The game's sounds are Wwise Vorbis, and only Audiokinetic's own converter can make that format.</p>
+  <p>Wwise is free for this. Get the <b>Audiokinetic Launcher</b> (free account), install any recent Wwise version with the <b>Authoring</b> tools for Windows, then come back and press Check again. The toolkit finds it on its own; if it's somewhere unusual, pick <span class="mono">WwiseConsole.exe</span> below.</p>
+  <div class="row" style="justify-content:flex-start;margin-bottom:8px"><input type="text" id="wwPath" placeholder="C:\Program Files (x86)\Audiokinetic\Wwise2023.1.x\Authoring\x64\Release\bin\WwiseConsole.exe" style="flex:1"><button class="btn sec" id="wwSave">Use this</button></div>
+  <div id="wwMsg" class="muted" style="font-size:12px;margin-bottom:10px"></div>
+  <div class="row"><button class="btn sec" id="wwCancel">Not now</button><button class="btn sec" id="wwCheck">Check again</button><button class="btn" id="wwGet">Get Wwise (free)…</button></div>
 </div></div>
 <script src="/static/common.js"></script>
 <script>
@@ -116,7 +143,7 @@ async function load() {
     d.onclick = ev => { if (ev.ctrlKey || ev.metaKey) { if (!it.bank) toggleSel(it.src, d); } else if (it.bank) select(it, d); else select(it, d); };
     d.ondblclick = () => it.bank ? openBank(it.src) : play();
     d.oncontextmenu = ev => DT.menu(ev, it.bank ? [['Open bank', () => openBank(it.src)], ['Send bank to Toolkit', () => DT.send('toolkit', {kind: 'files', archive: 'main', names: [it.src]})]] :
-      [['Play', () => { select(it, d); play(); }], [SEL.has(it.src) ? 'Remove from selection' : 'Add to selection', () => toggleSel(it.src, d)], ['Export .wem', () => exp([it.src], false)], ['Export .wav', () => exp([it.src], true)]]);
+      [['Play', () => { select(it, d); play(); }], ['Replace audio…', () => { select(it, d).then(openRep); }], [SEL.has(it.src) ? 'Remove from selection' : 'Add to selection', () => toggleSel(it.src, d)], ['Export .wem', () => exp([it.src], false)], ['Export .wav', () => exp([it.src], true)]]);
     L.append(d);
   });
 }
@@ -128,7 +155,7 @@ $('#pinBtn').onclick = () => CURIT && DT.addToProject('pins', {tool: 'audio', ar
 async function select(it, el) {
   CUR = it.src; CURIT = it; $('#pinBtn').disabled = false; $$('#list .it').forEach(d => d.classList.toggle('on', d === el));
   $('#aName').textContent = it.name; $('#aInfo').innerHTML = ''; $('#aMsg').textContent = '';
-  ['#playBtn', '#wemBtn', '#wavBtn', '#addBtn'].forEach(s => $(s).disabled = !!it.bank);
+  ['#playBtn', '#wemBtn', '#wavBtn', '#addBtn', '#repBtn'].forEach(s => $(s).disabled = !!it.bank);
   try {
     const i = await api('/api/audio/info?src=' + encodeURIComponent(it.src));
     if (CUR !== it.src) return;
@@ -137,6 +164,8 @@ async function select(it, el) {
        ...(i.wwise_name ? [['Wwise name', i.wwise_name], ['Bank list', i.in_bank]] : [])];
     $('#aInfo').innerHTML = rows.map(([k, v]) => `<b>${k}</b><span style="word-break:break-all">${esc(v)}</span>`).join('');
     if (i.wwise_path) $('#aMsg').textContent = i.wwise_path;
+    if (!i.bank && i.codec !== 'Wwise Vorbis') { $('#repBtn').disabled = true; $('#repBtn').title = 'Only Wwise Vorbis sounds can be replaced (this one is ' + i.codec + ')'; }
+    else $('#repBtn').title = 'Swap this sound for one of your own files (needs Wwise)';
     if (i.bank) $('#aMsg').innerHTML = `<button class="btn sec" id="openB">Open this bank</button>`, $('#openB').onclick = () => openBank(it.src);
   } catch (e) { $('#aMsg').textContent = e.message; }
 }
@@ -165,6 +194,75 @@ function exp(srcs, wav) {
     tick();
   }).catch(e => $('#job').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message));
 }
+// Replace audio
+const AUDIO_IN = ['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac', '.wma', '.opus', '.wem'];
+let REPF = null, REPINFO = null;
+async function openRep() {
+  if (!CURIT || CURIT.bank) return;
+  await status();
+  if (!ST.wwise) { openWw(); return; }
+  REPF = null; $('#repGo').disabled = true; $('#repJob').textContent = ''; $('#repFile').value = '';
+  $('#repDrop').innerHTML = 'Drop a sound file here or click to choose<br><span class="muted" style="font-size:12px">' +
+    (ST.ffmpeg ? '.wav, .mp3, .ogg, .flac, .m4a' : '.wav (16-bit). Install ffmpeg to use .mp3, .ogg, .flac and others') + '</span>';
+  $('#repDrop').classList.remove('on');
+  $('#repName').textContent = CURIT.name;
+  try { REPINFO = await api('/api/audio/info?src=' + encodeURIComponent(CURIT.src)); } catch (e) { REPINFO = {}; }
+  $('#repRoom').textContent = REPINFO.bytes ? fmtBytes(REPINFO.bytes) : '?';
+  $('#repLen').textContent = REPINFO.seconds ? REPINFO.seconds.toFixed(2) + ' s' : 'length unknown';
+  const r = await api('/api/audio/packs'); const sel = $('#repPack'); sel.innerHTML = '';
+  sel.add(new Option('New pack: Sound replacements', ''));
+  r.packs.forEach(p => sel.add(new Option(p.name + (p.sounds ? ` (${p.sounds} sound${p.sounds > 1 ? 's' : ''})` : ''), p.id)));
+  const last = localStorage.getItem('dt_audio_pack'); if (last && r.packs.some(p => p.id === last)) sel.value = last;
+  $('#repModal').classList.add('open');
+}
+function pickRep(f) {
+  if (!f) return;
+  const ext = (f.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+  if (!AUDIO_IN.includes(ext)) { $('#repJob').innerHTML = '<span class="pill bad">not a sound file</span> use ' + AUDIO_IN.join(', '); return; }
+  if (!ST.ffmpeg && !['.wav', '.wem'].includes(ext)) { $('#repJob').innerHTML = '<span class="pill warn">needs ffmpeg</span> ' + esc(ext) + ' files need ffmpeg installed. Use a .wav, or install ffmpeg and reopen.'; return; }
+  REPF = f; $('#repDrop').innerHTML = `<b>${esc(f.name)}</b><br><span class="muted" style="font-size:12px">${fmtBytes(f.size)} · click to change</span>`;
+  $('#repDrop').classList.add('on'); $('#repGo').disabled = false; $('#repJob').textContent = '';
+}
+$('#repDrop').onclick = () => $('#repFile').click();
+$('#repFile').onchange = e => pickRep(e.target.files[0]);
+$('#repDrop').ondragover = e => { e.preventDefault(); $('#repDrop').classList.add('on'); };
+$('#repDrop').ondrop = e => { e.preventDefault(); pickRep(e.dataTransfer.files[0]); };
+$('#repCancel').onclick = () => $('#repModal').classList.remove('open');
+$('#repGo').onclick = async () => {
+  if (!REPF || !CURIT) return;
+  $('#repGo').disabled = true; $('#repJob').textContent = 'Uploading…';
+  const qs = new URLSearchParams({src: CURIT.src, name: REPF.name, pack: $('#repPack').value});
+  try {
+    const res = await fetch('/api/audio/replace?' + qs, {method: 'POST', body: await REPF.arrayBuffer()});
+    const j0 = await res.json(); if (!res.ok) throw new Error(j0.error || res.statusText);
+    const tick = async () => {
+      const j = await api('/api/job');
+      if (j.running) { $('#repJob').textContent = j.message + '…'; setTimeout(tick, 500); return; }
+      if (j.error) { $('#repJob').innerHTML = '<span class="pill bad">error</span> ' + esc(j.error); $('#repGo').disabled = false; return; }
+      const r = j.result; localStorage.setItem('dt_audio_pack', r.pack);
+      $('#repJob').innerHTML = `<span class="pill ok">added</span> to pack <b>${esc(r.pack)}</b> · ${fmtBytes(r.bytes)} of ${fmtBytes(r.room)}` +
+        (r.quality ? ` · ${esc(r.quality.replace('Vorbis Quality ', 'quality '))}` : '') +
+        (r.trimmed_to ? `<br><span class="pill warn">trimmed</span> your sound was cut to ${r.trimmed_to.toFixed(2)} s to fit.` : '') +
+        '<br>Turn the pack on in the Pack Manager and use Play with mods to hear it in the game.';
+    };
+    tick();
+  } catch (e) {
+    if (String(e.message).includes('WWISE_MISSING')) { $('#repModal').classList.remove('open'); openWw(); return; }
+    $('#repJob').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); $('#repGo').disabled = false;
+  }
+};
+function openWw() { $('#wwMsg').textContent = ''; $('#wwPath').value = ''; $('#wwModal').classList.add('open'); }
+$('#wwCancel').onclick = () => $('#wwModal').classList.remove('open');
+$('#wwGet').onclick = async () => { try { await api('/api/audio/open_wwise_page', {}); $('#wwMsg').innerHTML = 'Opened <span class="mono">' + esc(ST.wwise_page) + '</span> in your web browser. Install Wwise, then press Check again.'; } catch (e) { $('#wwMsg').textContent = e.message; } };
+async function wwFound(r) {
+  await status();
+  if (r.wwise) { $('#wwModal').classList.remove('open'); DT.toast('Wwise found'); openRep(); }
+  else $('#wwMsg').innerHTML = '<span class="pill warn">not found yet</span> Install Wwise with the Authoring tools, or pick WwiseConsole.exe above.';
+}
+$('#wwCheck').onclick = async () => { try { wwFound(await api('/api/audio/set_wwise', {})); } catch (e) { $('#wwMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); } };
+$('#wwSave').onclick = async () => { try { wwFound(await api('/api/audio/set_wwise', {path: $('#wwPath').value})); } catch (e) { $('#wwMsg').innerHTML = '<span class="pill bad">error</span> ' + esc(e.message); } };
+$('#repBtn').onclick = openRep;
+
 // sounds inside banks travel as the bank file (the Toolkit extracts whole archive files)
 const archiveNames = () => [...new Set([...SEL].map(s => s.split('#')[0]))];
 

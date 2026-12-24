@@ -37,6 +37,9 @@ def log_error(app, ex):
         traceback.print_exc()
 
 
+RAW_POSTS = ("/api/upload", "/api/models/save_glb", "/api/audio/replace", "/api/anim/import_edit")
+
+
 class Response:
     def __init__(self, body, ctype="application/json", code=200, headers=None):
         self.body, self.ctype, self.code, self.headers = body, ctype, code, headers or {}
@@ -189,6 +192,10 @@ class App:
             s = self.refresh_settings()
             return {"game": s.get("game"), "out": s.get("out"), "vgmstream": s.get("vgmstream"),
                     "suggested": settings.find_game(), "config_dir": settings.config_dir()}
+        if path == "/api/i18n":
+            from . import i18n, i18n_pages
+            code = i18n.lang()
+            return {"lang": code, "strings": i18n_pages.strings(code)}
         if path == "/api/apps":
             return self.apps_status()
         if path == "/api/inbox":
@@ -399,7 +406,7 @@ class App:
                 try:
                     path = urllib.parse.urlparse(self.path).path
                     n = int(self.headers.get("Content-Length") or 0)
-                    if n > 64 * 1024 * 1024:
+                    if n > (256 if path in RAW_POSTS[1:] else 64) * 1024 * 1024:
                         raise ValueError("request too large")
                     raw = self.rfile.read(n) if n else b""
                     if path == "/api/peer":
@@ -407,8 +414,8 @@ class App:
                             return self.send_body(403, {"error": "not allowed"})
                         app.add_message(json.loads(raw or b"{}"))
                         return self.send_body(200, {"ok": True})
-                    if path == "/api/upload":   # raw bytes, e.g. a PNG made in the browser
-                        fn = app.post_routes.get("/api/upload")
+                    if path in RAW_POSTS:   # raw bytes, e.g. a PNG or .glb made in the browser
+                        fn = app.post_routes.get(path)
                         if not fn:
                             return self.send_body(404, {"error": "not found"})
                         q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}

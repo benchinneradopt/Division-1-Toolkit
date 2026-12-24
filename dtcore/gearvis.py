@@ -13,17 +13,18 @@ The edit: scale the rotation part of the chosen bones' matrices to 0.001, keepin
 Anything attached to such a bone is drawn at 1/1000 of its size. The file keeps its size and only
 those floats change.
 
-LOCKED: building and checking edited copies works, but this version can't install them into the
-game. Gear edits are only player backpack models, and only backpack bones and attach points.
+Since 1.5.0 an edit can go into a pack and is installed by Play modded like a texture (solo PvE,
+original file back when the game closes). Bone edits are only player backpack models, and only
+backpack bones and attach points. Whole parts of any player clothing or gear model can be hidden too
+(mesh.hide_parts, the Outfit Studio's Parts). Exported packs keep only the recipe.
 """
 import math
 import os
 import re
 import struct
 
-LOCKED = True
-LOCK_REASON = ("Research only in this version. Edited models can be built and checked, but not installed into "
-               "the game. This unlocks once cosmetic texture packs are confirmed to work in game.")
+LOCKED = False
+LOCK_REASON = ""
 SCALE = 0.001
 GEAR_RX = re.compile(r"^rogue/baked/art/\[characters\]/\[assets\]/\[(male|female)\]/\[(gear|vanity)\]/.+\.mmb$")
 BACKPACK_RX = re.compile(r"^rogue/baked/art/\[characters\]/\[assets\]/\[(male|female)\]/\[gear\]/\[backpacks\]/.+\.mmb$")

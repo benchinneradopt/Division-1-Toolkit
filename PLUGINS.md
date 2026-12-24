@@ -27,6 +27,7 @@ Plugins you add start switched off, and so does a plugin you import or replace. 
   "entry": "plugin.py",
   "page": "index.html",
   "inject": {"textures": "textures.js", "toolkit": "toolkit.js"},
+  "tool": {"title": "My Tool", "glyph": "◇", "description": "One line for the sidebar tooltip and the Home tile."},
   "warning": ""
 }
 ```
@@ -34,6 +35,7 @@ Plugins you add start switched off, and so does a plugin you import or replace. 
 - `id`: lowercase letters, digits, `-` and `_`.
 - `entry`: the Python file with `register(api)` (default `plugin.py`).
 - `page`: optional page served at `/plugins/<id>/` and opened in its own window.
+- `tool`: optional. With a `page`, the add-on gets its own row in the sidebar's **ADD-ONS** section and a tile on Home while it is switched on, like the built-in tools. `glyph` is one or two characters; `title` up to 40 characters; `description` up to 140.
 - `inject`: optional scripts added to tool pages. Keys: `toolkit`, `textures`, `audio`, `maps`, or `*` for all of them.
 - `warning`: shown before the plugin is switched on.
 

@@ -32,7 +32,7 @@ from dtcore import settings
 from dtcore.archive import Archive, Skip, WIN_BAD, PAGE
 from dtcore.server import App
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 HERE = settings.app_dir()
 GUIDE_FILE = os.path.join(settings.resource_dir(), "GUIDE.md")
 GSD = "rogue/game system data/"

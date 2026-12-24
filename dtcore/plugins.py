@@ -3,7 +3,9 @@ Plugins: small add-ons that extend the Division Toolkit.
 
 A plugin is a folder with:
     plugin.json   {"id", "name", "version", "author", "description", "entry": "plugin.py",
-                   "page": "index.html" (optional), "default_enabled": true/false (built-ins only)}
+                   "page": "index.html" (optional), "default_enabled": true/false (built-ins only),
+                   "tool": {"title", "glyph", "description"} (optional: with a page, the add-on gets its
+                   own row in the sidebar's ADD-ONS section and a tile on Home while it is switched on)}
     plugin.py     def register(api): ...      (see PluginAPI below for what api can do)
     index.html    optional page, opened in its own window from the launcher
 
@@ -31,6 +33,16 @@ from .archive import Archive, Skip
 from . import juice as juice_mod
 
 ID_RX = re.compile(r"^[a-z0-9][a-z0-9_\-]{1,40}$")
+
+
+def _tool(t, name, desc):
+    """The add-on's tool card: title, one glyph, a line of text. Anything odd is dropped, not trusted."""
+    if not isinstance(t, dict):
+        return None
+    glyph = str(t.get("glyph") or "◇")[:2]
+    title = re.sub(r"\s+", " ", str(t.get("title") or name))[:40]
+    line = re.sub(r"\s+", " ", str(t.get("description") or desc))[:140]
+    return {"title": title, "glyph": glyph, "description": line}
 
 
 class PluginAPI:
@@ -202,7 +214,8 @@ class PluginManager:
                             "entry": entry, "page": m.get("page"), "folder": folder,
                             "builtin": kind == "builtin", "default_enabled": kind == "builtin" and bool(m.get("default_enabled", True)),  # added plugins always start off
                             "warning": m.get("warning", ""), "status": "off", "error": None,
-                            "inject": {str(k): str(v) for k, v in inj.items()}}
+                            "inject": {str(k): str(v) for k, v in inj.items()},
+                            "tool": _tool(m.get("tool"), m.get("name", pid), m.get("description", ""))}
                 except Exception as ex:
                     info = {"id": d, "name": d, "folder": folder, "builtin": kind == "builtin", "status": "error",
                             "error": "plugin.json: %s" % ex, "version": "", "author": "", "description": "",
@@ -339,7 +352,7 @@ class PluginManager:
     def listing(self):
         out = []
         for pid, i in sorted(self.plugins.items(), key=lambda kv: (not kv[1]["builtin"], kv[1]["name"].lower())):
-            d = {k: i.get(k) for k in ("id", "name", "version", "author", "description", "builtin", "status", "error", "warning")}
+            d = {k: i.get(k) for k in ("id", "name", "version", "author", "description", "builtin", "status", "error", "warning", "tool")}
             d.update({"enabled": self.enabled(pid), "page": bool(i.get("page")) and i["status"] == "on",
                       "url": "/plugins/%s/" % pid if i.get("page") else None,
                       "overrides": bool(i.get("overrides")), "has_copy": pid in self.copies,

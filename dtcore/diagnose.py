@@ -121,6 +121,11 @@ class Report:
             "toc_sha1": None, "textures": [], "packages": [],
             "steps": [], "game": {}, "evidence": [], "hints": [], "error": None, "restore": None,
         }
+        try:
+            from . import tracker
+            self.data["setup"] = tracker.setup()     # game version, load order, language: to recreate a crash
+        except Exception:
+            self.data["setup"] = {}
         self._t0 = time.time()
         self._last = self._t0
         self.save()

@@ -323,6 +323,10 @@ UK = {'\n\nCould not remove:\n': '\n\nНе вдалося видалити:\n',
  '≡   Log': '≡   Журнал',
  '⌂   Home': '⌂   Головна',
  '▶   PLAY': '▶   ГРАТИ',
+ '▷   PLAY VANILLA': '▷   ГРАТИ БЕЗ МОДІВ',
+ 'Start the game with the original files only. Your mods stay installed in the toolkit and keep their on/off choices for next time.': 'Запустити гру лише з оригінальними файлами. Моди лишаються в інструменті й зберігають свої увімкнено/вимкнено на наступний раз.',
+ 'Play modded: tick the checklist to start the game with your mods.': 'Гра з модами: позначте контрольний список, щоб запустити гру з вашими модами.',
+ 'Start The Division with your %d mod(s) on (Play modded)': 'Запустити The Division з увімкненими модами: %d (гра з модами)',
  '▶  Play': '▶  Грати',
  '●   IN GAME': '●   У ГРІ',
  '●   MODDED': '●   З МОДАМИ',
@@ -659,6 +663,10 @@ RU = {'\n\nCould not remove:\n': '\n\nНе удалось удалить:\n',
  '≡   Log': '≡   Журнал',
  '⌂   Home': '⌂   Главная',
  '▶   PLAY': '▶   ИГРАТЬ',
+ '▷   PLAY VANILLA': '▷   ИГРАТЬ БЕЗ МОДОВ',
+ 'Start the game with the original files only. Your mods stay installed in the toolkit and keep their on/off choices for next time.': 'Запустить игру только с оригинальными файлами. Моды остаются в инструменте и сохраняют свои вкл./выкл. на следующий раз.',
+ 'Play modded: tick the checklist to start the game with your mods.': 'Игра с модами: отметьте контрольный список, чтобы запустить игру с вашими модами.',
+ 'Start The Division with your %d mod(s) on (Play modded)': 'Запустить The Division с включёнными модами: %d (игра с модами)',
  '▶  Play': '▶  Играть',
  '●   IN GAME': '●   В ИГРЕ',
  '●   MODDED': '●   С МОДАМИ',
@@ -669,3 +677,155 @@ RU = {'\n\nCould not remove:\n': '\n\nНе удалось удалить:\n',
  '● stopped': '● остановлен',
  '⚙   Settings': '⚙   Настройки',
  '⚠ Mods installed - restore in Texture Studio': '⚠ Моды установлены — восстановите в Texture Studio'}
+
+
+# 1.5.0
+UK.update({
+    'Pack Manager': 'Pack Manager',
+    'Debug Tracker': 'Debug Tracker',
+    'Load order of your texture packs, conflicts, export for Nexus': 'Порядок завантаження наборів текстур, конфлікти, експорт для Nexus',
+    'Live feed with plain-English notes, crash history, bug reports': 'Живий журнал зі зрозумілими поясненнями, історія збоїв, звіти про помилки',
+})
+RU.update({
+    'Pack Manager': 'Pack Manager',
+    'Debug Tracker': 'Debug Tracker',
+    'Load order of your texture packs, conflicts, export for Nexus': 'Порядок загрузки наборов текстур, конфликты, экспорт для Nexus',
+    'Live feed with plain-English notes, crash history, bug reports': 'Живой журнал с понятными пояснениями, история сбоев, отчёты об ошибках',
+})
+
+UK.update({
+    'Outfit Studio': 'Outfit Studio',
+    'Gear Visibility': 'Gear Visibility',
+    'E3 & Cut Content': 'E3 & Cut Content',
+    'Recolor zones and camo patterns on outfits, gear and weapons, saved as looks': 'Перефарбування зон і камуфляж на одязі, спорядженні та зброї, збереження як образи',
+    'Hide backpack parts and the stowed weapon': 'Приховати частини рюкзака та зброю за спиною',
+    "E3 leftovers, cut features and pieces you can't get, with what can go in the game": 'Залишки E3, вирізаний вміст і речі, які не можна отримати, та що з цього можна додати в гру',
+})
+RU.update({
+    'Outfit Studio': 'Outfit Studio',
+    'Gear Visibility': 'Gear Visibility',
+    'E3 & Cut Content': 'E3 & Cut Content',
+    'Recolor zones and camo patterns on outfits, gear and weapons, saved as looks': 'Перекраска зон и камуфляж на одежде, снаряжении и оружии, сохранение как образы',
+    'Hide backpack parts and the stowed weapon': 'Скрыть части рюкзака и оружие за спиной',
+    "E3 leftovers, cut features and pieces you can't get, with what can go in the game": 'Остатки E3, вырезанный контент и вещи, которые нельзя получить, и что из этого можно добавить в игру',
+})
+
+# 1.5.0 phase 3: sections, Loot Explorer, Gear & Intel
+UK.update({
+    'PLAY WITH MODS': 'ГРА З МОДАМИ',
+    'MAKE MODS': 'СТВОРЕННЯ МОДІВ',
+    'For players: install mods, dress your agent, look up loot and lore.': 'Для гравців: встановлюйте моди, вдягайте агента, шукайте лут і сюжет.',
+    'For modders: build texture packs, dig through the files, read crash reports.': 'Для моддерів: створюйте набори текстур, досліджуйте файли, читайте звіти про збої.',
+    'Loot Explorer': 'Loot Explorer',
+    'Gear & Intel': 'Gear & Intel',
+    'Install mods from Nexus, turn them on, set the order, play modded': 'Встановлюйте моди з Nexus, вмикайте їх, задавайте порядок, грайте з модами',
+    'Where every item drops: missions, named enemies, vendors, caches': 'Де випадає кожна річ: місії, іменні вороги, торговці, схованки',
+    'Gear sets, talents, phone recordings, ECHOs and loading tips': 'Комплекти спорядження, таланти, записи телефонів, ЕХО та підказки завантаження',
+    'Weapons, wearables, agents and NPCs in 3D, export .glb for Blender': 'Зброя, одяг, агенти та NPC у 3D, експорт .glb для Blender',
+    'Make cosmetic texture packs, Play modded, session reports': 'Створення косметичних наборів текстур, гра з модами, звіти сесій',
+})
+RU.update({
+    'PLAY WITH MODS': 'ИГРА С МОДАМИ',
+    'MAKE MODS': 'СОЗДАНИЕ МОДОВ',
+    'For players: install mods, dress your agent, look up loot and lore.': 'Для игроков: устанавливайте моды, одевайте агента, ищите лут и сюжет.',
+    'For modders: build texture packs, dig through the files, read crash reports.': 'Для моддеров: создавайте наборы текстур, изучайте файлы, читайте отчёты о сбоях.',
+    'Loot Explorer': 'Loot Explorer',
+    'Gear & Intel': 'Gear & Intel',
+    'Install mods from Nexus, turn them on, set the order, play modded': 'Устанавливайте моды с Nexus, включайте их, задавайте порядок, играйте с модами',
+    'Where every item drops: missions, named enemies, vendors, caches': 'Где выпадает каждый предмет: миссии, именные враги, торговцы, тайники',
+    'Gear sets, talents, phone recordings, ECHOs and loading tips': 'Комплекты снаряжения, таланты, записи телефонов, ЭХО и подсказки загрузки',
+    'Weapons, wearables, agents and NPCs in 3D, export .glb for Blender': 'Оружие, одежда, агенты и NPC в 3D, экспорт .glb для Blender',
+    'Make cosmetic texture packs, Play modded, session reports': 'Создание косметических наборов текстур, игра с модами, отчёты сессий',
+})
+
+# 1.5.0 phase 4
+UK.update({
+    'ADD-ONS': 'ДОПОВНЕННЯ',
+    'Tools from the plugins you switched on.': 'Інструменти з увімкнених плагінів.',
+    '  (added)': '  (додано)',
+    'The app restarts to switch language. Tool pages are translated too; a few longer notes stay in English.':
+        'Програма перезапуститься, щоб змінити мову. Сторінки інструментів теж перекладено; деякі довші примітки лишаються англійською.',
+})
+RU.update({
+    'ADD-ONS': 'ДОПОЛНЕНИЯ',
+    'Tools from the plugins you switched on.': 'Инструменты из включённых плагинов.',
+    '  (added)': '  (добавлено)',
+    'The app restarts to switch language. Tool pages are translated too; a few longer notes stay in English.':
+        'Программа перезапустится, чтобы сменить язык. Страницы инструментов тоже переведены; некоторые длинные примечания остаются на английском.',
+})
+
+# 1.5.0 fixes: Animation Viewer
+UK.update({
+    'Animation Viewer': 'Animation Viewer',
+    'Opening…': 'Відкриття…',
+    'Every move on your agent: walk, run, aim, shoot, reload, cover, vault, doors, pick-ups, emotes':
+        'Кожен рух на вашому агенті: ходьба, біг, приціл, стрільба, перезарядка, укриття, перелази, двері, підбирання, емоції',
+})
+RU.update({
+    'Animation Viewer': 'Animation Viewer',
+    'Opening…': 'Открытие…',
+    'Every move on your agent: walk, run, aim, shoot, reload, cover, vault, doors, pick-ups, emotes':
+        'Каждое движение на вашем агенте: ходьба, бег, прицел, стрельба, перезарядка, укрытие, перелезание, двери, подбор, эмоции',
+})
+
+# 1.5.0 (phase 6e): Replace audio / Wwise in the setup guide
+UK.update({
+    'Wwise (optional)': "Wwise (необов'язково)",
+    "Needed only for Replace audio: turns your own sound files into the game's audio format. Free from Audiokinetic (free account).":
+        'Потрібен лише для «Замінити звук»: перетворює ваші звукові файли на аудіоформат гри. Безкоштовно від Audiokinetic (безкоштовний акаунт).',
+    'Locate…': 'Вказати…',
+    'Install Wwise?': 'Встановити Wwise?',
+    "Replace audio needs Wwise, Audiokinetic's free audio tool: it is the only program that can make the game's sound format.\n\nAudiokinetic hands it out through their launcher with a free account, so the toolkit can't download it for you. Open their download page now?\n%s\n\nIn the launcher, install any recent Wwise version with the Authoring tools for Windows. The toolkit finds it on its own afterwards.":
+        'Для заміни звуку потрібен Wwise, безкоштовна аудіопрограма Audiokinetic: лише вона вміє створювати звуковий формат гри.\n\nAudiokinetic роздає її через свій лаунчер із безкоштовним акаунтом, тож тулкіт не може завантажити її за вас. Відкрити сторінку завантаження?\n%s\n\nУ лаунчері встановіть будь-яку свіжу версію Wwise з інструментами Authoring для Windows. Потім тулкіт знайде її сам.',
+    "<span style='color:%s'>download page opened: install it, then come back (this updates on its own)</span>":
+        "<span style='color:%s'>сторінку відкрито: встановіть і поверніться (оновиться само)</span>",
+    'Pick WwiseConsole.exe': 'Виберіть WwiseConsole.exe',
+    'Not WwiseConsole': 'Це не WwiseConsole',
+    'Replace audio: Wwise installed': 'Заміна звуку: Wwise встановлено',
+    'Replace audio: skipped (Wwise is optional; the Audio Browser asks for it when you need it)':
+        "Заміна звуку: пропущено (Wwise необов'язковий; Audio Browser попросить його, коли знадобиться)",
+})
+RU.update({
+    'Wwise (optional)': 'Wwise (необязательно)',
+    "Needed only for Replace audio: turns your own sound files into the game's audio format. Free from Audiokinetic (free account).":
+        'Нужен только для «Заменить звук»: превращает ваши звуковые файлы в аудиоформат игры. Бесплатно от Audiokinetic (бесплатный аккаунт).',
+    'Locate…': 'Указать…',
+    'Install Wwise?': 'Установить Wwise?',
+    "Replace audio needs Wwise, Audiokinetic's free audio tool: it is the only program that can make the game's sound format.\n\nAudiokinetic hands it out through their launcher with a free account, so the toolkit can't download it for you. Open their download page now?\n%s\n\nIn the launcher, install any recent Wwise version with the Authoring tools for Windows. The toolkit finds it on its own afterwards.":
+        'Для замены звука нужен Wwise, бесплатная аудиопрограмма Audiokinetic: только она умеет делать звуковой формат игры.\n\nAudiokinetic раздаёт её через свой лаунчер с бесплатным аккаунтом, поэтому тулкит не может скачать её за вас. Открыть страницу загрузки?\n%s\n\nВ лаунчере установите любую свежую версию Wwise с инструментами Authoring для Windows. Потом тулкит найдёт её сам.',
+    "<span style='color:%s'>download page opened: install it, then come back (this updates on its own)</span>":
+        "<span style='color:%s'>страница открыта: установите и вернитесь (обновится само)</span>",
+    'Pick WwiseConsole.exe': 'Выберите WwiseConsole.exe',
+    'Not WwiseConsole': 'Это не WwiseConsole',
+    'Replace audio: Wwise installed': 'Замена звука: Wwise установлен',
+    'Replace audio: skipped (Wwise is optional; the Audio Browser asks for it when you need it)':
+        'Замена звука: пропущено (Wwise необязателен; Audio Browser попросит его, когда понадобится)',
+})
+
+# 1.5.0 (phase 6f): Blender (optional) in the setup guide, for editing emotes
+UK.update({
+    'Blender (optional)': "Blender (необов'язково)",
+    "Needed only to edit emotes: you change the poses in Blender, the toolkit brings them back. Free and open source (blender.org or Steam).":
+        'Потрібен лише для редагування емоцій: ви змінюєте пози в Blender, тулкіт повертає їх у гру. Безкоштовний і відкритий (blender.org або Steam).',
+    'Install Blender?': 'Встановити Blender?',
+    "Editing emotes needs Blender: the toolkit doesn't edit animations itself. You change the poses in Blender, then the toolkit checks your edit and brings it into the game.\n\nBlender is free and open source. Install it yourself from blender.org (or Steam); the toolkit doesn't download it. Open the download page now?\n%s\n\nThe toolkit finds Blender on its own once it is installed.":
+        'Для редагування емоцій потрібен Blender: сам тулкіт анімації не редагує. Ви змінюєте пози в Blender, а тулкіт перевіряє зміни й повертає їх у гру.\n\nBlender безкоштовний і відкритий. Встановіть його самі з blender.org (або Steam); тулкіт його не завантажує. Відкрити сторінку завантаження?\n%s\n\nПісля встановлення тулкіт знайде Blender сам.',
+    'Pick blender.exe': 'Виберіть blender.exe',
+    'Not Blender': 'Це не Blender',
+    'Edit emotes: Blender installed': 'Редагування емоцій: Blender встановлено',
+    'Edit emotes: skipped (Blender is optional; the Animation Viewer asks for it when you need it)':
+        "Редагування емоцій: пропущено (Blender необов'язковий; Animation Viewer попросить його, коли знадобиться)",
+})
+RU.update({
+    'Blender (optional)': 'Blender (необязательно)',
+    "Needed only to edit emotes: you change the poses in Blender, the toolkit brings them back. Free and open source (blender.org or Steam).":
+        'Нужен только для редактирования эмоций: вы меняете позы в Blender, тулкит возвращает их в игру. Бесплатный и открытый (blender.org или Steam).',
+    'Install Blender?': 'Установить Blender?',
+    "Editing emotes needs Blender: the toolkit doesn't edit animations itself. You change the poses in Blender, then the toolkit checks your edit and brings it into the game.\n\nBlender is free and open source. Install it yourself from blender.org (or Steam); the toolkit doesn't download it. Open the download page now?\n%s\n\nThe toolkit finds Blender on its own once it is installed.":
+        'Для редактирования эмоций нужен Blender: сам тулкит анимации не редактирует. Вы меняете позы в Blender, а тулкит проверяет правки и возвращает их в игру.\n\nBlender бесплатный и открытый. Установите его сами с blender.org (или Steam); тулкит его не скачивает. Открыть страницу загрузки?\n%s\n\nПосле установки тулкит найдёт Blender сам.',
+    'Pick blender.exe': 'Выберите blender.exe',
+    'Not Blender': 'Это не Blender',
+    'Edit emotes: Blender installed': 'Редактирование эмоций: Blender установлен',
+    'Edit emotes: skipped (Blender is optional; the Animation Viewer asks for it when you need it)':
+        'Редактирование эмоций: пропущено (Blender необязателен; Animation Viewer попросит его, когда понадобится)',
+})

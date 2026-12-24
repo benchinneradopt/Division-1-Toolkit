@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outfit Studio - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.os{flex:1;display:grid;grid-template-columns:300px 1fr 360px;min-height:0}
+.os>div{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.os>div:last-child{border-right:0}
+.tabs{display:flex;gap:4px;padding:10px 10px 0}
+.tabs button{flex:1;background:#1b1f24;border:1px solid var(--line);color:var(--dim);padding:7px;border-radius:6px 6px 0 0;cursor:pointer;font:13px "Segoe UI",system-ui,sans-serif}
+.tabs button.on{color:var(--text);border-color:var(--accent);border-bottom-color:transparent;background:#22262c}
+.flt{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.flt input{flex:1;min-width:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:#15181c;border:0;color:var(--dim);padding:5px 9px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+.seg button.on{background:#2a2f35;color:var(--text)}
+.gh{padding:8px 12px 3px;color:var(--dim);font-size:11px;letter-spacing:1.3px;text-transform:uppercase}
+.it{padding:5px 12px;font-size:13px;cursor:pointer;border-left:3px solid transparent;display:flex;gap:6px;align-items:center}
+.it:hover{background:#1c2025}.it.on{background:#262b31;border-left-color:var(--accent)}
+.it span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{color:var(--dim);font-size:11px}
+.stage{display:flex;flex-direction:column;min-height:0}
+.stage iframe{flex:1;border:0;width:100%;min-height:380px;background:#0b0c0f}
+.flat{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;border-top:1px solid var(--line)}
+.flat figure{margin:0;background:#0b0c0f;border:1px solid var(--line);border-radius:6px;padding:6px}
+.flat figcaption{font-size:11px;color:var(--dim);margin-bottom:4px}
+.flat canvas{width:100%;height:150px;object-fit:contain;display:block;background:repeating-conic-gradient(#1a1d21 0 25%,#22262b 0 50%) 0 0/14px 14px}
+.ed{padding:12px 14px}
+.ed h2{margin:0 0 2px;font-size:17px}
+.ed .sub2{color:var(--dim);font-size:12px;margin-bottom:10px;word-break:break-all}
+.blk{border-top:1px solid var(--line);padding:10px 0}
+.blk h3{margin:0 0 8px;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--dim)}
+.row3{display:grid;grid-template-columns:86px 1fr 44px;gap:8px;align-items:center;font-size:12px;margin:5px 0}
+.row3 input[type=range]{width:100%}
+.row3 b{font-weight:400;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.zones{display:flex;gap:6px;flex-wrap:wrap}
+.zones button{background:#15181c;border:1px solid var(--line);color:var(--dim);padding:5px 9px;border-radius:6px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+.zones button.on{color:var(--text);border-color:var(--accent)}
+.zones i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.pats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pats button{background:#15181c;border:1px solid var(--line);border-radius:6px;padding:4px;cursor:pointer;color:var(--dim);font:11px "Segoe UI",system-ui,sans-serif}
+.pats button.on{border-color:var(--accent);color:var(--text)}
+.pats canvas{width:100%;height:38px;display:block;border-radius:3px;margin-bottom:3px}
+.cols{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim)}
+.cols input[type=color]{width:34px;height:26px;border:1px solid var(--line);background:none;padding:0;cursor:pointer}
+.res{font-size:12px;line-height:1.5;margin-top:8px}
+.ok{color:#7fd3a4}.bad{color:#f09a94}
+.save{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px}
+.empty2{padding:40px 20px;color:var(--dim);text-align:center;line-height:1.6}
+.note{font-size:12px;color:var(--dim);line-height:1.5}
+.dec{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.dec button{background:#15181c;border:1px solid var(--line);color:var(--text);padding:5px 9px;border-radius:6px;cursor:pointer;font:12px "Segoe UI",system-ui,sans-serif}
+.dlist{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.dlist .d{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;cursor:pointer;background:#15181c;font-size:12px}
+.dlist .d.on{border-color:var(--accent)}
+.dlist .d canvas{width:34px;height:20px;object-fit:contain;background:repeating-conic-gradient(#1a1d21 0 25%,#22262b 0 50%) 0 0/8px 8px}
+.dlist .d b{font-weight:400;color:var(--dim);cursor:pointer}
+.whole{display:grid;grid-template-columns:18px 64px 1fr 18px;gap:6px;align-items:center;font-size:12px;margin:4px 0}
+.whole select{min-width:0;font-size:12px}
+.whole i{font-style:normal;text-align:center}
+.flat canvas.pick{cursor:crosshair}
+.prt{display:grid;grid-template-columns:26px 1fr auto auto;gap:6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid #1e2227}
+.prt .eye{background:none;border:1px solid var(--line);border-radius:5px;color:var(--text);cursor:pointer;padding:1px 0;font-size:12px}
+.prt.off span{color:var(--dim);text-decoration:line-through}
+.prt small{color:var(--dim);font-size:11px}
+.prt .pc{background:#15181c;border:1px solid var(--line);color:var(--dim);border-radius:5px;padding:2px 7px;cursor:pointer;font:11px "Segoe UI",system-ui,sans-serif}
+.prt .pc.on{color:var(--text);border-color:var(--accent)}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>OUTFIT STUDIO</span></h1><span class="status" id="hdr">recolor zones, camo patterns · see it on your agent · save as a look</span></header>
+<div class="os">
+  <div>
+    <div class="tabs" id="tabs"><button data-t="outfit" class="on">Outfit</button><button data-t="gear">Gear</button><button data-t="weapons">Weapons</button></div>
+    <div class="flt"><input type="search" id="q" placeholder="Search"><div class="seg" id="sex"><button data-v="male" class="on">M</button><button data-v="female">F</button></div></div>
+    <div id="list"><div class="empty2">Reading outfit items (first time only, about 20 seconds)…</div></div>
+  </div>
+  <div class="stage">
+    <iframe id="view" src="about:blank" title="3D preview"></iframe>
+    <div class="flat">
+      <figure><figcaption>Game texture</figcaption><canvas id="cvA"></canvas></figure>
+      <figure><figcaption id="capB">Your version</figcaption><canvas id="cvB"></canvas></figure>
+    </div>
+  </div>
+  <div><div class="ed" id="ed"><div class="empty2">Pick an outfit piece, gear or weapon on the left.<br><br>Edits are texture-only and go through the same checks as the Texture Studio. Save them to a <b>look</b> (a texture pack) and switch looks in Pack Manager.</div></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script src="/static/dds.js"></script>
+<script src="/static/bcenc.js"></script>
+<script>
+const M = '/api/mods/';
+const OUTFIT_SLOTS = ['Hat', 'Mask', 'Scarf', 'Jacket', 'Shirt', 'Gloves', 'Pants', 'Shoes'];
+const GEAR_SLOTS = ['Vest', 'Backpack', 'Kneepads', 'Holster'];
+let TAB = 'outfit', SEX = 'male', OUT = null, CAT = null, SEL = null, T = null, ORIG = null, ORIGPX = null, BASEPX = null, BASEMASK = null, MASK = null, MASKT = null, NEWDDS = null, NEWMASK = null, PACKS = [];
+let ZONE = 'all', PAT = 'none';
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// ---------- procedural camo ----------
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s) { let t = 0, a = 0.5, f = 1; for (let i = 0; i < 4; i++) { t += a * vnoise(x * f, y * f, s + i * 17); a *= 0.5; f *= 2; } return t / 0.9375; }
+const PATTERNS = {
+  none: {label: 'None'},
+  woodland: {label: 'Woodland', cols: ['#4b5232', '#2f3421', '#6b5a3a', '#1c1d17']},
+  digital: {label: 'Digital', cols: ['#56594b', '#3c4035', '#7a7863', '#25271f']},
+  tiger: {label: 'Tiger stripe', cols: ['#4a5233', '#262a1b', '#5e5a3c', '#14150f']},
+  urban: {label: 'Urban', cols: ['#5a5d61', '#3a3d41', '#7b7e81', '#222427']},
+  splinter: {label: 'Splinter', cols: ['#5b5f47', '#3f4532', '#6e6046', '#2a2c22']},
+  // look-alikes of current US issue patterns (similar colours and scale, not copies of the official designs)
+  ocp: {label: 'OCP-style', group: 'issue', note: 'Army, Air Force, Space Force', cols: ['#958a68', '#717150', '#594a36', '#3b3428', '#b1a682']},
+  marw: {label: 'Marine woodland', group: 'issue', note: 'digital, Marine-style', cols: ['#6a6247', '#4b5636', '#38372a', '#1e1f1a']},
+  mard: {label: 'Marine desert', group: 'issue', note: 'digital, Marine-style', cols: ['#a8966f', '#857254', '#664f3b', '#93866a']},
+  navw: {label: 'Navy woodland', group: 'issue', note: 'digital, Navy-style (also Coast Guard deployable units)', cols: ['#5c6648', '#454a36', '#665a42', '#2a2c23']},
+  cgblue: {label: 'Coast Guard blue', group: 'issue', note: 'solid, like the working uniform', cols: ['#263449'], solid: true},
+  coyote: {label: 'Coyote brown', group: 'issue', note: 'solid, like issued boots and gear', cols: ['#7a5c3a'], solid: true},
+};
+// index 0..3 of the pattern colour at texture coordinate (u, v) in 0..1; sc = pattern size
+function patIndex(p, u, v, sc) {
+  if (PATTERNS[p] && PATTERNS[p].solid) return 0;
+  let x = u * sc, y = v * sc;
+  if (p === 'marw' || p === 'mard' || p === 'navw') {       // multi-scale digital: small square pixels
+    const q = sc * 16; x = Math.floor(u * q) / q * sc; y = Math.floor(v * q) / q * sc;
+    const a = fbm(x * 1.3, y * 1.3, 11), b = fbm(x * 2.6 + 9.1, y * 2.6 + 3.3, 12), c = fbm(x * 0.8 + 21.7, y * 0.8 + 5.9, 13);
+    return c > 0.64 ? 3 : b > 0.58 ? 2 : a > 0.52 ? 1 : 0;
+  }
+  if (p === 'ocp') {                                         // soft multi-scale blobs, five colours
+    const a = fbm(x * 0.9, y * 0.9, 21), b = fbm(x * 1.7 + 4.2, y * 1.7 + 8.8, 22), c = fbm(x * 2.8 + 13.1, y * 2.8 + 2.4, 23), d = fbm(x * 4.4 + 7.7, y * 4.4 + 19.3, 24);
+    return d > 0.7 ? 4 : c > 0.66 ? 3 : b > 0.6 ? 2 : a > 0.5 ? 1 : 0;
+  }
+  if (p === 'digital') { const q = sc * 6; x = Math.floor(u * q) / q * sc; y = Math.floor(v * q) / q * sc; }
+  if (p === 'tiger') {
+    const n = fbm(x * 0.6, y * 2.2, 3);
+    const st = Math.sin((x * 2.4 + n * 5.5) * Math.PI);
+    return st > 0.72 ? 3 : st > 0.45 ? 1 : fbm(x, y, 9) > 0.58 ? 2 : 0;
+  }
+  if (p === 'splinter') {
+    const r = 0.5236, xr = x * Math.cos(r) - y * Math.sin(r), yr = x * Math.sin(r) + y * Math.cos(r);
+    const cx = Math.floor(xr * 1.3), cy = Math.floor(yr * 0.55), h = hash(cx, cy, 5);
+    return h < 0.4 ? 0 : h < 0.65 ? 1 : h < 0.88 ? 2 : 3;
+  }
+  const a = fbm(x, y, 1), b = fbm(x + 31.7, y + 11.3, 2), c = fbm(x + 7.1, y + 51.9, 4);
+  const k = p === 'urban' ? 0.04 : 0;
+  return c > 0.66 + k ? 3 : b > 0.6 + k ? 2 : a > 0.54 ? 1 : 0;
+}
+function drawSwatch(cv, p, cols) {
+  const w = cv.width = 90, h = cv.height = 38, g = cv.getContext('2d'), im = g.createImageData(w, h);
+  const C = (cols || PATTERNS[p].cols || ['#333', '#333', '#333', '#333']).map(hex);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, c = p === 'none' ? [40, 44, 50] : C[patIndex(p, x / 90, y / 90, 3)];
+    im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+
+// ---------- items ----------
+async function loadItems() {
+  if (TAB === 'weapons') {
+    if (!CAT) CAT = await api('/api/models/catalog');
+  } else if (!OUT) {
+    OUT = await api('/api/models/outfits');
+  }
+  drawList();
+}
+function drawList() {
+  const q = $('#q').value.toLowerCase(), el = $('#list');
+  let html = '';
+  if (TAB === 'weapons') {
+    const sec = CAT.sections.find(s => s.title === 'Weapons') || CAT.sections[0];
+    for (const g of sec.groups) {
+      const items = g.items.filter(i => !q || i.label.toLowerCase().includes(q));
+      if (!items.length) continue;
+      html += `<div class="gh">${esc(g.title)}</div>` + items.map(i => `<div class="it${SEL && SEL.name === i.name ? ' on' : ''}" data-w="${esc(i.name)}"><span>${esc(i.label)}</span></div>`).join('');
+    }
+  } else {
+    const slots = TAB === 'outfit' ? OUTFIT_SLOTS : GEAR_SLOTS;
+    for (const sl of slots) {
+      const items = OUT.items.filter(i => i.slot_label === sl && i.models[SEX] && i.models[SEX].tex && (!q || i.name.toLowerCase().includes(q)));
+      if (!items.length) continue;
+      html += `<div class="gh">${esc(sl)}</div>` + items.map(i => `<div class="it${SEL && SEL.id === i.id ? ' on' : ''}" data-i="${esc(i.id)}"><span>${esc(i.name)}</span></div>`).join('');
+    }
+  }
+  el.innerHTML = html || '<div class="empty2">Nothing matches.</div>';
+  $$('[data-i]', el).forEach(d => d.onclick = () => pickItem(OUT.items.find(i => i.id === d.dataset.i)));
+  $$('[data-w]', el).forEach(d => d.onclick = () => pickWeapon(d.dataset.w));
+}
+async function pickItem(it) {
+  const m = it.models[SEX];
+  SEL = {kind: 'item', id: it.id, name: it.name, slot: it.slot_label, tex: m.tex, mask: m.mask, model: m.model, sources: it.sources || []};
+  drawList(); await openTexture();
+}
+async function pickWeapon(name) {
+  SEL = {kind: 'weapon', name, label: name.split('/').pop().replace('.mmb', ''), textures: []};
+  drawList();
+  $('#ed').innerHTML = '<div class="empty2">Reading the weapon…</div>';
+  try {
+    const mesh = await api('/api/models/mesh?' + new URLSearchParams({name}));
+    const used = [...new Set((mesh.parts || []).map(p => p.tex).filter(Boolean))];
+    SEL.textures = [...new Set(used.concat(mesh.textures || []))].filter(t => /_d\.dds$/i.test(t));
+    SEL.tex = SEL.textures[0];
+  } catch (e) { $('#ed').innerHTML = `<div class="empty2 bad">${esc(e.message)}</div>`; return; }
+  if (!SEL.tex) { $('#ed').innerHTML = '<div class="empty2">No colour texture found for this weapon.</div>'; return; }
+  await openTexture();
+}
+function decodeTo(cv, buf, info) {
+  let mip = 0; while (info.levels[mip + 1] && Math.max(info.levels[mip].width, info.levels[mip].height) > 512) mip++;
+  const L = info.levels[mip]; cv.width = L.width; cv.height = L.height;
+  cv.getContext('2d').putImageData(new ImageData(DDS.decode(buf, info, mip), L.width, L.height), 0, 0);
+}
+async function openTexture() {
+  NEWDDS = null; NEWMASK = null; MASK = null; MASKT = null; ZONE = 'all'; DECALS = []; DSEL = -1; PARTZ = null;
+  if (!PARTS || PARTS.model !== SEL.model) PARTS = null;
+  T = await api(M + 'eligible?name=' + encodeURIComponent(SEL.tex));
+  const r = await fetch(M + 'original?name=' + encodeURIComponent(SEL.tex));
+  ORIG = await r.arrayBuffer();
+  const info = DDS.parse(ORIG);
+  ORIGPX = DDS.decode(ORIG, info, 0); BASEPX = null; BASEMASK = null;
+  decodeTo($('#cvA'), ORIG, info); const B = $('#cvB'); B.width = B.height = 1; $('#capB').textContent = 'Your version';
+  if (SEL.mask) {
+    try {
+      const mb = await (await fetch(M + 'original?name=' + encodeURIComponent(SEL.mask))).arrayBuffer(), mi = DDS.parse(mb);
+      if (mi.width >= 8) {
+        MASK = {px: DDS.decode(mb, mi, 0), w: mi.width, h: mi.height};
+        MASKT = await api(M + 'eligible?name=' + encodeURIComponent(SEL.mask));
+        if (!MASKT.ok || MASKT.width !== mi.width) MASKT = null;
+      }
+    } catch (e) {}
+  }
+  if (!PACKS.length) { try { PACKS = await api(M + 'packs'); } catch (e) {} }
+  drawEditor(); setView();
+}
+function setView() {
+  const p = new URLSearchParams({embed: 1, preview: SEL.tex + (MASKT ? '|' + SEL.mask : '')});
+  if (SEL.kind === 'item') { p.set('agent', SEX); p.set('try', SEL.id); } else p.set('model', SEL.name);
+  $('#view').src = '/models?' + p;
+  // hidden parts survive a reload of the 3D view (the agent loads a moment after the page)
+  $('#view').onload = () => { let n = 0; const t = setInterval(() => { if (PARTS && PARTS.hide.size) partsPreview(); if (PARTS && PARTS.pieces.size) piecePreview(); if (++n > 25) clearInterval(t); }, 800); };
+}
+function drawEditor() {
+  const zones = MASK ? [['all', 'Whole piece', '#888'], ['r', 'Zone 1', '#e05a4a'], ['g', 'Zone 2', '#5ac46a'], ['b', 'Zone 3', '#5a8ae0']] : [['all', 'Whole piece', '#888']];
+  if (PARTZ) zones.push([PARTZ.zone, 'Part: ' + PARTZ.label, '#f28c28']);
+  const store = SEL.sources && SEL.sources.some(s => s.kind === 'store');
+  $('#ed').innerHTML = `<h2>${esc(SEL.kind === 'item' ? SEL.name : SEL.label)}</h2>
+    <div class="sub2">${esc(SEL.kind === 'item' ? SEL.slot + ' · ' : '')}${esc(T.format || '')} ${T.width || ''}×${T.height || ''}${T.ok ? '' : ' · <span class="bad">' + esc(T.reason) + '</span>'}</div>
+    ${SEL.kind === 'weapon' && SEL.textures.length > 1 ? `<select id="wtex" style="width:100%;margin-bottom:8px">${SEL.textures.map(t => `<option ${t === SEL.tex ? 'selected' : ''} value="${esc(t)}">${esc(t.split('/').pop())}</option>`).join('')}</select>` : ''}
+    <div class="note" style="margin-bottom:8px">${store ? 'Sold in the Premium Credits store: you can recolor your own copy; the look stays yours.' : (MASKT ? 'The game colours this piece with a palette on top of the texture. Keep “Use my colours” on to show your colours and pattern as they are.' : 'The game may colour this piece with a palette on top of the texture: tint and darken work best, patterns show as shading.')}</div>
+    <div class="blk"><h3>Where</h3><div class="zones" id="zones">${zones.map(([k, l, c]) => `<button data-z="${k}" class="${k === ZONE ? 'on' : ''}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+      ${MASK ? '<div class="note" style="margin-top:6px">Zones come from the piece\'s colour mask: the same areas the game colours separately.</div>' : ''}
+      ${MASKT ? `<label class="note" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--text)"><input type="checkbox" id="own" checked style="margin-top:2px"><span><b>Use my colours</b><br><span class="muted">Switches the game's colour palette off in the chosen zone, so your colours and pattern show as they are. Also edits the piece's colour mask (checked the same way).</span></span></label>` : ''}</div>
+    <div class="blk"><h3>Colour</h3>
+      <div class="row3"><span>Tint</span><input type="color" id="tint" value="#6b7a5a" style="width:100%;height:26px"><span></span></div>
+      <div class="row3"><span>Tint strength</span><input type="range" id="tintS" min="0" max="100" value="0"><b id="vtintS">0%</b></div>
+      <div class="row3"><span>Saturation</span><input type="range" id="sat" min="0" max="150" value="100"><b id="vsat">100%</b></div>
+      <div class="row3"><span>Brightness</span><input type="range" id="bri" min="30" max="110" value="100"><b id="vbri">100%</b></div>
+      <div class="row3" title="0%: your colour and pattern cover the piece evenly, with only its seams, folds and fabric showing through. Higher: the original light and dark areas (stripes, panels) show through too."><span>Keep original shading</span><input type="range" id="kos" min="0" max="100" value="0"><b id="vkos">0%</b></div></div>
+    <div class="blk"><h3>Pattern</h3>
+      <div class="pats" id="pats">${Object.entries(PATTERNS).filter(([, p]) => !p.group).map(([k, p]) => `<button data-p="${k}" class="${k === PAT ? 'on' : ''}"><canvas></canvas>${p.label}</button>`).join('')}</div>
+      <div class="note" style="margin:10px 0 6px">Current US issue (look-alikes: similar colours and scale, not the official designs)</div>
+      <div class="pats" id="pats2">${Object.entries(PATTERNS).filter(([, p]) => p.group === 'issue').map(([k, p]) => `<button data-p="${k}" class="${k === PAT ? 'on' : ''}" title="${esc(p.note || '')}"><canvas></canvas>${p.label}</button>`).join('')}</div>
+      <div class="cols" style="margin-top:8px" id="pcols"></div>
+      <div class="row3"><span>Pattern size</span><input type="range" id="psc" min="1" max="12" value="4"><b id="vpsc">4</b></div>
+      <div class="row3"><span>Strength</span><input type="range" id="pst" min="0" max="100" value="70"><b id="vpst">70%</b></div></div>
+    ${SEL.kind === 'item' ? `<div class="blk"><h3>Parts</h3><div id="pList" class="note">Reading the model…</div></div>` : ''}
+    <div class="blk"><h3>Patches and decals</h3>
+      <div class="dec"><button id="dImg" title="A PNG or JPG of your own: a patch, a logo you made, a name">Add image…</button><button data-mk="flag">US flag</button><button data-mk="flagS">US flag, subdued</button><button data-mk="tape">Name tape…</button><button data-mk="tab">Tab…</button></div>
+      <input type="file" id="dFile" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="dlist" id="dList"></div>
+      <div id="dCtl"></div>
+      <div class="note">Click on either texture under the 3D view to place the selected patch. Textures are laid out flat, so press <b>Apply</b> and check it on the 3D model; flip it if it reads backwards. Use only images you made or may use.</div></div>
+    ${SEL.kind === 'item' ? `<div class="blk"><h3>Whole outfit</h3>
+      <div class="note" style="margin-bottom:6px">Give several pieces the colour and pattern above in one go (not the patches). Each piece is checked like a single one.</div>
+      <div id="wList"></div>
+      <div class="save" style="grid-template-columns:1fr 1fr"><button class="btn sec" id="wApply">Apply to these pieces</button><button class="btn sec" id="wSave" disabled>Save all to look</button></div>
+      <div class="res" id="wRes"></div></div>` : ''}
+    <div class="blk"><div class="save" style="grid-template-columns:1fr auto;margin-top:0"><button class="btn" id="apply" ${T.ok ? '' : 'disabled'}>Apply and preview on the 3D model</button><button class="btn sec" id="restart" title="Each Apply adds to the last one, so pieces and zones can each get their own colour. This goes back to the game's texture." style="${BASEPX ? '' : 'display:none'}">Start over</button></div>
+      <div class="note" style="margin-top:4px">Each Apply adds to the last, so you can give each piece or zone its own colour.</div>
+      <div class="res" id="res"></div>
+      <div class="save"><select id="pack">${PACKS.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}<option value="__new">+ New look…</option></select><button class="btn sec" id="saveB" disabled>Save to look</button></div>
+      <div class="note" style="margin-top:6px">A look is a texture pack. Switch looks on and off, and set their order, in Pack Manager.</div></div>`;
+  $$('#zones button').forEach(b => b.onclick = () => { ZONE = b.dataset.z; $$('#zones button').forEach(x => x.classList.toggle('on', x === b)); });
+  $$('#pats button, #pats2 button').forEach(b => { drawSwatch($('canvas', b), b.dataset.p); b.onclick = () => { PAT = b.dataset.p; $$('#pats button, #pats2 button').forEach(x => x.classList.toggle('on', x === b)); drawCols(); }; });
+  ['tintS', 'sat', 'bri', 'psc', 'pst', 'kos'].forEach(k => { const el = $('#' + k); el.oninput = () => $('#v' + k).textContent = el.value + (k === 'psc' ? '' : '%'); });
+  drawCols();
+  $('#apply').onclick = apply;
+  $('#restart').onclick = async () => { BASEPX = null; BASEMASK = null; NEWDDS = null; NEWMASK = null; $('#saveB').disabled = true; $('#restart').style.display = 'none'; $('#res').innerHTML = '<span class="muted">Back to the game texture.</span>'; decodeTo($('#cvB'), ORIG, DDS.parse(ORIG)); try { await api(M + 'preview', {target: SEL.tex, dds: b64(new Uint8Array(ORIG))}); } catch (e) {} };
+  $('#saveB').onclick = save;
+  decUi(); if (SEL.kind === 'item') { wholeUi(); partsUi(); }
+  if ($('#wtex')) $('#wtex').onchange = e => { SEL.tex = e.target.value; openTexture(); };
+}
+function drawCols() {
+  const el = $('#pcols'); if (!el) return;
+  if (PAT === 'none') { el.innerHTML = ''; return; }
+  el.innerHTML = 'Colours ' + PATTERNS[PAT].cols.map((c, i) => `<input type="color" data-c="${i}" value="${c}">`).join('');
+  if (PATTERNS[PAT].note) el.innerHTML += `<span style="margin-left:6px">${esc(PATTERNS[PAT].note)}</span>`;
+  $$('input', el).forEach(i => i.oninput = () => { PATTERNS[PAT].cols[+i.dataset.c] = i.value; drawSwatch($(`[data-p=${PAT}] canvas`), PAT); });
+}
+
+// ---------- the edit ----------
+let DETC = null;
+function detailOf(px, w, h) {
+  // luminance over its local average (a box of about 1/64 of the texture): 1.0 on flat cloth, above at highlights and
+  // below in folds and seams. Kept for the open texture.
+  if (DETC && DETC.px === px) return DETC.d;
+  const n = w * h, L = new Float32Array(n), I = new Float64Array((w + 1) * (h + 1)), R = Math.max(4, Math.round(Math.max(w, h) / 64));
+  for (let i = 0; i < n; i++) L[i] = 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2];
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += L[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+  const d = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+      const sum = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+      const m = sum / ((y1 - y0) * (x1 - x0));
+      d[y * w + x] = Math.min(1.6, Math.max(0.35, (L[y * w + x] + 4) / (m + 4)));
+    }
+  }
+  DETC = {px, d};
+  return d;
+}
+function settingsNow() {
+  return {tint: hex($('#tint').value), tS: $('#tintS').value / 100, sat: $('#sat').value / 100, bri: $('#bri').value / 100,
+    pst: $('#pst').value / 100, psc: +$('#psc').value, C: PAT === 'none' ? null : PATTERNS[PAT].cols.map(hex), pat: PAT, kos: ($('#kos') ? +$('#kos').value : 0) / 100};
+}
+function recolor(src, w, h, mask, zone, S, detSrc) {
+  const px = new Uint8ClampedArray(src);
+  let mean = 0; for (let i = 0; i < px.length; i += 4) mean += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  mean = Math.max(1, mean / (px.length / 4));
+  const DET = detailOf(detSrc || src, w, h), ch = {r: 0, g: 1, b: 2}[zone];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    let z = 1;
+    if (mask && ch !== undefined) { const mx = Math.min(mask.w - 1, (x * mask.w / w) | 0), my = Math.min(mask.h - 1, (y * mask.h / h) | 0); z = mask.px[(my * mask.w + mx) * 4 + ch] / 255; }
+    else if (zone && zone.startsWith && zone.startsWith('part:') && PARTZ && PARTZ.zone === zone) z = PARTZ.px[y * w + x] / 255;
+    if (z <= 0.01) continue;
+    let r = px[i], g = px[i + 1], b = px[i + 2];
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    r = l + (r - l) * S.sat; g = l + (g - l) * S.sat; b = l + (b - l) * S.sat;
+    // the new colour takes the texture's fine detail (seams, folds, weave), not its colour blocks: a navy panel and a
+    // cream stripe both come out in your colour; "Keep original shading" lets their light and dark through again
+    const k = DET[y * w + x] * (1 - S.kos) + (l / mean) * S.kos;
+    if (S.tS) { r += (S.tint[0] * k - r) * S.tS; g += (S.tint[1] * k - g) * S.tS; b += (S.tint[2] * k - b) * S.tS; }
+    if (S.C) { const c = S.C[patIndex(S.pat, x / w, y / h, S.psc)]; r += (c[0] * k - r) * S.pst; g += (c[1] * k - g) * S.pst; b += (c[2] * k - b) * S.pst; }
+    r *= S.bri; g *= S.bri; b *= S.bri;
+    px[i] = px[i] + (r - px[i]) * z; px[i + 1] = px[i + 1] + (g - px[i + 1]) * z; px[i + 2] = px[i + 2] + (b - px[i + 2]) * z;
+  }
+  return px;
+}
+async function apply() {
+  if (T.role === 'normal') return DT.toast('This is a normal map. Pick the colour texture instead.', true);
+  const w = T.width, h = T.height, ch = {r: 0, g: 1, b: 2}[ZONE];
+  const stacked = recolor(BASEPX || ORIGPX, w, h, MASK, ZONE, settingsNow(), ORIGPX), px = new Uint8ClampedArray(stacked);
+  decalsOnto(px, w, h, detailOf(ORIGPX, w, h));
+  $('#apply').disabled = true; $('#res').innerHTML = '<span class="muted">Encoding…</span>';
+  try {
+    NEWDDS = await BCEnc.encodeDDS(unb64(T.header), T.format, px, w, h, T.mips, p => $('#res').innerHTML = `<span class="muted">Encoding ${Math.round(p * 100)}%</span>`);
+    decodeTo($('#cvB'), NEWDDS.buffer, DDS.parse(NEWDDS.buffer)); $('#capB').textContent = 'Your version';
+    NEWMASK = null;
+    if (MASKT && $('#own') && $('#own').checked) {
+      const mp = new Uint8ClampedArray(BASEMASK || MASK.px), chans = ch === undefined ? [0, 1, 2] : [ch];
+      const pz = ZONE.startsWith('part:') && PARTZ && PARTZ.zone === ZONE ? PARTZ : null;
+      for (let i = 0; i < mp.length; i += 4) {
+        if (pz) { const q = i / 4, mx = q % MASKT.width, my = (q / MASKT.width) | 0; if (!pz.px[((my * h / MASKT.height) | 0) * w + ((mx * w / MASKT.width) | 0)]) continue; }
+        for (const c of (pz ? [0, 1, 2] : chans)) mp[i + c] = 0;
+      }
+      NEWMASK = await BCEnc.encodeDDS(unb64(MASKT.header), MASKT.format, mp, MASKT.width, MASKT.height, MASKT.mips, () => {});
+      NEWMASK._px = mp;
+    }
+    const c = await api(M + 'check', {target: SEL.tex, dds: b64(NEWDDS)});
+    const cm = NEWMASK ? await api(M + 'check', {target: SEL.mask, dds: b64(NEWMASK)}) : {ok: true, problems: []};
+    await api(M + 'preview', {target: SEL.tex, dds: b64(NEWDDS)});
+    if (NEWMASK) await api(M + 'preview', {target: SEL.mask, dds: b64(NEWMASK)});
+    const ok = c.ok && cm.ok;
+    $('#res').innerHTML = ok ? `<span class="ok">✓ Passes the checks${NEWMASK ? ' (texture and colour mask)' : ''}. Shown on the 3D model (toggle Your version / Game texture above it).</span>`
+      : `<span class="bad">✕ ${esc(c.problems.concat(cm.problems.map(x => 'Colour mask: ' + x)).join(' '))}</span><br><span class="muted">Try a darker colour or less strength.</span>`;
+    $('#saveB').disabled = !ok;
+    if (ok) { BASEPX = stacked; if (NEWMASK) BASEMASK = NEWMASK._px; $('#restart').style.display = ''; }
+  } catch (e) { $('#res').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+  $('#apply').disabled = false;
+}
+async function save() {
+  let id = $('#pack').value;
+  if (id === '__new') {
+    const n = prompt('Name of the new look:', 'My look'); if (!n) return;
+    id = (await api(M + 'new', {name: n, description: 'Made in the Outfit Studio'})).id;
+    PACKS = await api(M + 'packs');
+  }
+  const note = 'Outfit Studio: ' + (SEL.kind === 'item' ? SEL.name : SEL.label);
+  const r = await api(M + 'add', {id, target: SEL.tex, dds: b64(NEWDDS), note});
+  if (r.ok && NEWMASK) {
+    const r2 = await api(M + 'add', {id, target: SEL.mask, dds: b64(NEWMASK), note: note + ' (colour mask)'});
+    if (!r2.ok) return DT.toast('Colour mask: ' + r2.problems.join(' '), true);
+  }
+  if (r.ok) { DT.toast(`Saved to “${(PACKS.find(p => p.id === id) || {name: id}).name}”. Switch it on in Pack Manager.`); $('#saveB').disabled = true; PACKS = await api(M + 'packs'); drawPackSelect(id); }
+  else DT.toast(r.problems.join(' '), true);
+}
+// ---------- parts: hide whole parts of the model, or colour one part only
+// Hiding is a model edit (the part's triangles are collapsed in the game's .mmb, rebuilt from your own files on
+// install; exports keep only the recipe). Colouring one part is a texture edit limited to where that part sits on the
+// texture, found from its texture coordinates.
+let PARTS = null, PARTZ = null;
+const PART_SKIP = /cloth_sim|_col$|shadow|_lod\d|partially_visible|partly_visible/i;
+const nicePart = n => n.replace(/_fully_visible$/i, '').replace(/^(CA|CP|CH)_[A-Z0-9]+_[A-Z0-9]+_/i, '').replace(/^CA_BA_/i, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().replace(/^./, c => c.toUpperCase()) || n;
+async function partsUi() {
+  const el = $('#pList'); if (!el || !SEL.model) return;
+  if (!PARTS || PARTS.model !== SEL.model) {
+    try {
+      const mm = await api('/api/models/mesh?' + new URLSearchParams({name: SEL.model, lod: 0}));
+      PARTS = {model: SEL.model, hide: new Set(), pieces: new Map(), open: null, sel: null, list: mm.parts.filter(p => !PART_SKIP.test(p.name) && !p.hidden).map(p => ({name: p.name, label: nicePart(p.name), tris: p.triangles || 0, tex: p.tex || '', uv: p.uv, idx: p.idx, pos: p.pos}))};
+    } catch (e) { el.textContent = 'The model could not be read: ' + e.message; return; }
+  }
+  const L = PARTS.list;
+
+  el.classList.remove('note');
+  el.innerHTML = `<div class="note" style="margin-bottom:4px">${L.length === 1 ? 'One part' : L.length + ' parts'}. <b>👁</b> hides a part; <b>Colour</b> limits the colour, pattern and patches to it; <b>Pieces</b> splits it into pouches, straps and plates you can colour, move or hide.</div>` +
+    L.map((p, i) => { const off = PARTS.hide.has(p.name), other = p.tex && SEL.tex && p.tex !== SEL.tex;
+      return `<div class="prt ${off ? 'off' : ''}" data-i="${i}"><button class="eye" title="${off ? 'Show this part' : 'Hide this part'}">${off ? '–' : '👁'}</button>
+        <span title="${esc(p.name)}">${esc(p.label)}<br><small>${(p.tris || 0).toLocaleString()} triangles${other ? ' · own texture' : ''}</small></span>
+        <button class="pc ${PARTZ && PARTZ.name === p.name && !PARTZ.piece ? 'on' : ''}" title="${other ? 'This part has its own texture: opens it' : 'Colour only this part'}">Colour</button><button class="pc pp ${PARTS.open === p.name ? 'on' : ''}" title="Split into pieces">Pieces</button></div>
+        ${PARTS.open === p.name ? '<div id="pcList" class="note" style="margin:4px 0 8px 26px">Finding the pieces…</div>' : ''}`; }).join('') +
+    `<div class="save" style="grid-template-columns:1fr auto;margin-top:8px"><span class="note" id="pNote">${partEditCount() ? partEditSummary() : 'No part edits yet'}</span><button class="btn sec" id="pSave" ${partEditCount() ? '' : 'disabled'}>Save part edits to look</button></div>`;
+  [...el.children].filter(x => x.classList.contains('prt')).forEach(r => {
+    const p = L[+r.dataset.i];
+    $('.eye', r).onclick = () => { PARTS.hide.has(p.name) ? PARTS.hide.delete(p.name) : PARTS.hide.add(p.name); partsPreview(); partsUi(); };
+    $('.pc', r).onclick = () => partPick(p);
+    $('.pp', r).onclick = () => { PARTS.open = PARTS.open === p.name ? null : p.name; PARTS.sel = null; partsUi(); };
+  });
+  $('#pSave').onclick = partsSave;
+  if (PARTS.open) piecesUi(L.find(x => x.name === PARTS.open));
+}
+const partEditCount = () => PARTS.hide.size + [...PARTS.pieces.values()].filter(e => e.hide || e.move.some(v => v)).length;
+function partEditSummary() {
+  const pe = [...PARTS.pieces.values()], mv = pe.filter(e => e.move.some(v => v)).length, hd = pe.filter(e => e.hide).length;
+  return [PARTS.hide.size ? `${PARTS.hide.size} part(s) hidden` : '', hd ? `${hd} piece(s) hidden` : '', mv ? `${mv} piece(s) moved` : ''].filter(Boolean).join(' · ');
+}
+// pieces: connected chunks of a part, worked out here the same way the toolkit does on install (vertices at the same
+// spot welded, so texture seams don't split a pouch); the server says which can be moved or hidden in every distance
+// version of the model
+function chunksOf(p) {
+  if (p._chunks) return p._chunks;
+  const pos = new Float32Array(unb64(p.pos).buffer), idx = new Uint32Array(unb64(p.idx).buffer), nv = pos.length / 3, par = new Int32Array(nv).map((_, i) => i);
+  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const uni = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par[rb] = ra; };
+  const weld = new Map();
+  for (let v = 0; v < nv; v++) { const k = Math.round(pos[v * 3] * 2000) + ',' + Math.round(pos[v * 3 + 1] * 2000) + ',' + Math.round(pos[v * 3 + 2] * 2000); if (weld.has(k)) uni(weld.get(k), v); else weld.set(k, v); }
+  for (let t = 0; t + 2 < idx.length; t += 3) { uni(idx[t], idx[t + 1]); uni(idx[t], idx[t + 2]); }
+  const g = new Map();
+  for (let t = 0; t + 2 < idx.length; t += 3) { const r = find(idx[t]); let c = g.get(r); if (!c) g.set(r, c = {first: t / 3, tris: [], vs: new Set()}); c.tris.push(t / 3); idx.slice(t, t + 3).forEach(v => c.vs.add(v)); }
+  p._chunks = new Map([...g.values()].map(c => [c.first, {tris: c.tris, verts: [...c.vs]}]));
+  return p._chunks;
+}
+function piecePreview() {
+  try {
+    const W = $('#view').contentWindow; if (!W || !W.setPieceEdits) return;
+    const list = [];
+    PARTS.pieces.forEach(e => { const p = PARTS.list.find(x => x.name === e.part), c = p && chunksOf(p).get(e.id); if (c) list.push({part: e.part, verts: c.verts, tris: c.tris, move: e.move, hide: e.hide}); });
+    W.setPieceEdits(SEL.model, list);
+  } catch (e) {}
+}
+async function piecesUi(p) {
+  const el = $('#pcList'); if (!el || !p) return;
+  if (!p._pieces) { try { p._pieces = await api(M + 'pieces?' + new URLSearchParams({name: SEL.model, part: p.name})); } catch (e) { el.textContent = e.message; return; } }
+  const R = p._pieces, ch = chunksOf(p), key = pc => p.name + '|' + pc.id;
+  const list = R.pieces.filter(pc => pc.tris >= 12 && ch.has(pc.id));
+  if (list.length < 2) { el.textContent = 'This part is one solid piece.'; return; }
+  el.innerHTML = list.map((pc, i) => { const e = PARTS.pieces.get(key(pc)) || {hide: false, move: [0, 0, 0]}, moved = e.move.some(v => v);
+    return `<div class="prt ${e.hide ? 'off' : ''}" data-i="${i}" style="grid-template-columns:26px 1fr auto auto">
+      ${pc.editable ? `<button class="eye" title="${e.hide ? 'Show this piece' : 'Hide this piece'}">${e.hide ? '–' : '👁'}</button>` : '<i></i>'}
+      <span style="cursor:pointer" title="Click to find it on the model (it blinks)">Piece ${i + 1}${moved ? ' · moved' : ''}<br><small>${pc.tris.toLocaleString()} triangles · ${Math.round(pc.size * 100)} cm${pc.editable ? '' : ' · colour only: ' + esc(pc.why)}</small></span>
+      <button class="pc ${PARTZ && PARTZ.piece === key(pc) ? 'on' : ''}">Colour</button>
+      ${pc.editable ? `<button class="pc pm ${PARTS.sel === key(pc) ? 'on' : ''}">Move</button>` : '<i></i>'}</div>
+      ${PARTS.sel === key(pc) ? `<div style="margin:4px 0 6px 26px">${[['Left / right', 0], ['Up / down', 1], ['Back / front', 2]].map(([l, k]) => `<div class="row3" style="grid-template-columns:86px 1fr 62px"><span>${l}</span><input type="range" min="-20" max="20" step="0.5" value="${(e.move[k] * 100).toFixed(1)}" data-k="${k}"><b>${(e.move[k] * 100).toFixed(1)} cm</b></div>`).join('')}<button class="dt-small" data-reset>Reset</button></div>` : ''}`; }).join('') +
+    `<div class="note" style="margin-top:4px">Up to 20 cm each way. Moving keeps the piece's shape; check for clipping on the agent, and keep it on the gear.</div>`;
+  $$('.prt', el).forEach(r => {
+    const pc = list[+r.dataset.i], k = key(pc), get = () => PARTS.pieces.get(k) || (PARTS.pieces.set(k, {part: p.name, id: pc.id, hide: false, move: [0, 0, 0]}), PARTS.pieces.get(k));
+    if ($('.eye', r)) $('.eye', r).onclick = () => { const e = get(); e.hide = !e.hide; piecePreview(); partsUi(); };
+    $('span', r).onclick = async () => { const e = get(), was = e.hide; for (let i = 0; i < 6; i++) { e.hide = !e.hide; piecePreview(); await new Promise(z => setTimeout(z, 220)); } e.hide = was; piecePreview(); };
+    $$('.pc', r)[0].onclick = () => partPick(p, pc, ch.get(pc.id).tris, k);
+    if ($('.pm', r)) $('.pm', r).onclick = () => { PARTS.sel = PARTS.sel === k ? null : k; partsUi(); };
+    const box = r.nextElementSibling;
+    if (PARTS.sel === k && box) {
+      $$('input[type=range]', box).forEach(inp => inp.oninput = () => { const e = get(); e.move[+inp.dataset.k] = inp.value / 100; inp.nextElementSibling.textContent = (+inp.value).toFixed(1) + ' cm'; piecePreview(); $('#pNote').textContent = partEditSummary() || 'No part edits yet'; $('#pSave').disabled = !partEditCount(); });
+      $('[data-reset]', box).onclick = () => { const e = get(); e.move = [0, 0, 0]; piecePreview(); partsUi(); };
+    }
+  });
+}
+function partsPreview() {
+  // hide the parts in the 3D view right away (same page origin: the view's own scene)
+  try {
+    const W = $('#view').contentWindow; if (!W || !W.SCENE) return;
+    W.SCENE.forEach(m => { if (m.name !== SEL.model) return; m.parts.forEach(p => { if (PARTS.list.some(x => x.name === p.name)) p.hidden = PARTS.hide.has(p.name); }); });
+    W.draw();
+  } catch (e) {}
+}
+async function partPick(p, pc, tris, pkey) {
+  if (PARTZ && PARTZ.name === p.name && (PARTZ.piece || null) === (pkey || null)) { PARTZ = null; ZONE = 'all'; drawEditor(); return; }
+  if (p.tex && SEL.tex && p.tex !== SEL.tex && /_d\.dds$/i.test(p.tex)) {       // the part has a texture of its own: open that one
+    SEL.tex = p.tex; SEL.mask = null; await openTexture();
+  }
+  if (!p.uv) return DT.toast('This part has no texture coordinates.', true);
+  const w = T.width, h = T.height, uv = new Float32Array(unb64(p.uv).buffer), idx = new Uint32Array(unb64(p.idx).buffer);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, w / 512); g.lineJoin = 'round';
+  for (const t of (tris || Array.from({length: idx.length / 3}, (_, k) => k))) {
+    const i = t * 3, a = idx[i] * 2, b = idx[i + 1] * 2, d = idx[i + 2] * 2;
+    g.beginPath(); g.moveTo(uv[a] * w, uv[a + 1] * h); g.lineTo(uv[b] * w, uv[b + 1] * h); g.lineTo(uv[d] * w, uv[d + 1] * h); g.closePath(); g.fill(); g.stroke();
+  }
+  const D = g.getImageData(0, 0, w, h).data, px = new Uint8Array(w * h);
+  let n = 0; for (let i = 0; i < px.length; i++) { px[i] = D[i * 4 + 3]; if (px[i]) n++; }
+  if (!n) return DT.toast('This part has no area on the texture.', true);
+  const lbl = pkey ? p.label + ', piece ' + (p._pieces.pieces.filter(x => x.tris >= 12).findIndex(x => p.name + '|' + x.id === pkey) + 1) : p.label;
+  PARTZ = {name: p.name, piece: pkey || null, label: lbl, zone: 'part:' + (pkey || p.name), px};
+  ZONE = PARTZ.zone; drawEditor();
+  // show where the part is on the flat texture
+  const B = $('#cvB'), A = $('#cvA'); B.width = A.width; B.height = A.height; const bg = B.getContext('2d');
+  bg.drawImage(A, 0, 0); bg.globalAlpha = 0.55; bg.drawImage(c, 0, 0, B.width, B.height); $('#capB').textContent = 'Where “' + lbl + '” is (press Apply)';
+}
+async function partsSave() {
+  let id = $('#pack').value;
+  if (id === '__new') {
+    const n = prompt('Name of the new look:', 'My look'); if (!n) return;
+    id = (await api(M + 'new', {name: n, description: 'Made in the Outfit Studio'})).id;
+    PACKS = await api(M + 'packs');
+  }
+  const pieces = [...PARTS.pieces.values()].filter(e => e.hide || e.move.some(v => v));
+  const r = await api(M + 'add_model', {id, target: SEL.model, parts: [...PARTS.hide], pieces, note: 'Outfit Studio: ' + SEL.name + ' (' + partEditSummary() + ')'});
+  if (r.ok) { DT.toast(`Saved to “${(PACKS.find(p => p.id === id) || {name: id}).name}”. Switch it on in Pack Manager.`); PACKS = await api(M + 'packs'); drawPackSelect(id); }
+  else DT.toast(r.problems.join(' '), true);
+}
+// ---------- patches and decals: your images laid onto the colour texture (alpha and size stay the game's)
+let DECALS = [], DSEL = -1;
+function decalCanvas(kind) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (kind === 'flag' || kind === 'flagS') {
+    const sub = kind === 'flagS', W = 570, H = 300; c.width = W; c.height = H;
+    const red = sub ? '#5b4a35' : '#b22234', wht = sub ? '#a8987a' : '#f2f2ee', blu = sub ? '#3d3426' : '#3c3b6e', star = sub ? '#a8987a' : '#f2f2ee';
+    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? wht : red; g.fillRect(0, i * H / 13, W, H / 13 + 1); }
+    g.fillStyle = blu; g.fillRect(0, 0, W * 0.4, H * 7 / 13);
+    g.fillStyle = star;
+    for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) {
+      const x = W * 0.4 / 12 * (2 * k + 1 + (r % 2)), y = H * 7 / 13 / 10 * (r + 1), R = 7;
+      g.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? R * 0.4 : R; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.fill();
+    }
+    g.strokeStyle = sub ? '#2e271c' : '#1e1e1e'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
+    return c;
+  }
+  const text = prompt(kind === 'tape' ? 'Name tape text:' : 'Tab text:', kind === 'tape' ? 'AGENT' : 'TAB');
+  if (!text) return null;
+  const W = kind === 'tape' ? 620 : 520, H = kind === 'tape' ? 110 : 120; c.width = W; c.height = H;
+  g.fillStyle = kind === 'tape' ? '#8a7b5c' : '#1d1c18'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = kind === 'tape' ? '#5d5240' : '#b69a4f'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
+  g.fillStyle = kind === 'tape' ? '#2a261d' : '#c9ab5a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = 74; do { g.font = `700 ${fs}px "Arial Black", Arial, sans-serif`; fs -= 2; } while (g.measureText(text.toUpperCase()).width > W - 50 && fs > 20);
+  g.fillText(text.toUpperCase(), W / 2, H / 2 + 3);
+  return c;
+}
+function addDecal(img, name) {
+  DECALS.push({img, name, u: 0.5, v: 0.5, size: 0.18, rot: 0, op: 1, fold: true, flip: false});
+  DSEL = DECALS.length - 1; decUi(); decPreview();
+}
+function decUi() {
+  const list = $('#dList'); if (!list) return;
+  list.innerHTML = DECALS.map((d, i) => `<span class="d${i === DSEL ? ' on' : ''}" data-i="${i}"><canvas></canvas>${esc(d.name)}<b data-x="${i}" title="Remove">✕</b></span>`).join('');
+  $$('.d', list).forEach(el => { const d = DECALS[+el.dataset.i], c = $('canvas', el); c.width = 68; c.height = 40; const g = c.getContext('2d'), sc = Math.min(68 / d.img.width, 40 / d.img.height); g.drawImage(d.img, (68 - d.img.width * sc) / 2, (40 - d.img.height * sc) / 2, d.img.width * sc, d.img.height * sc);
+    el.onclick = e => { if (e.target.dataset.x) { DECALS.splice(+e.target.dataset.x, 1); DSEL = Math.min(DSEL, DECALS.length - 1); } else DSEL = +el.dataset.i; decUi(); decPreview(); }; });
+  const d = DECALS[DSEL], ctl = $('#dCtl');
+  ctl.innerHTML = !d ? '' : `<div class="row3"><span>Size</span><input type="range" id="dSize" min="2" max="80" value="${Math.round(d.size * 100)}"><b id="vdSize">${Math.round(d.size * 100)}%</b></div>
+    <div class="row3"><span>Turn</span><input type="range" id="dRot" min="-180" max="180" value="${d.rot}"><b id="vdRot">${d.rot}°</b></div>
+    <div class="row3"><span>Strength</span><input type="range" id="dOp" min="30" max="100" value="${Math.round(d.op * 100)}"><b id="vdOp">${Math.round(d.op * 100)}%</b></div>
+    <label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="dFold" ${d.fold ? 'checked' : ''}> Follow the fabric's folds and seams</label>
+    <label class="note" style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" id="dFlip" ${d.flip ? 'checked' : ''}> Flip (mirror) it</label>`;
+  if (!d) return;
+  const bind = (id, key, f, unit) => { const el = $('#' + id); el.oninput = () => { d[key] = f(el.value); $('#v' + id).textContent = el.value + unit; decPreview(); }; };
+  bind('dSize', 'size', v => v / 100, '%'); bind('dRot', 'rot', v => +v, '°'); bind('dOp', 'op', v => v / 100, '%');
+  $('#dFold').onchange = e => { d.fold = e.target.checked; };
+  $('#dFlip').onchange = e => { d.flip = e.target.checked; decPreview(); };
+}
+function decalLayer(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  DECALS.forEach(d => { const dw = d.size * w, dh = dw * d.img.height / d.img.width;
+    g.save(); g.translate(d.u * w, d.v * h); g.rotate(d.rot * Math.PI / 180); g.scale(d.flip ? -1 : 1, 1); g.globalAlpha = d.op; g.drawImage(d.img, -dw / 2, -dh / 2, dw, dh); g.restore(); });
+  return c;
+}
+function decalsOnto(px, w, h, DET) {
+  if (!DECALS.length) return;
+  const D = decalLayer(w, h).getContext('2d').getImageData(0, 0, w, h).data;
+  // with a part or piece picked under Parts, patches stay inside it (textures share space between parts)
+  const lim = typeof ZONE === 'string' && ZONE.startsWith('part:') && PARTZ && PARTZ.zone === ZONE ? PARTZ.px : null;
+  for (let i = 0, n = w * h; i < n; i++) {
+    const a = D[i * 4 + 3] / 255 * (lim ? lim[i] / 255 : 1); if (!a) continue;
+    // a patch takes the cloth's folds and seams (like the colours above); its own alpha only says where it covers
+    const k = DECALS.some(d => d.fold) ? Math.min(1.25, DET[i]) : 1;
+    for (let c = 0; c < 3; c++) px[i * 4 + c] = px[i * 4 + c] + (D[i * 4 + c] * k - px[i * 4 + c]) * a;
+  }
+}
+function decPreview() {
+  // the flat layout with the patches on it (shown in "Your version" until Apply makes the real one)
+  const A = $('#cvA'), B = $('#cvB'); if (!A.width || !DECALS.length) return;
+  B.width = A.width; B.height = A.height; const g = B.getContext('2d');
+  g.drawImage(A, 0, 0); g.drawImage(decalLayer(A.width, A.height), 0, 0);
+  DECALS.forEach((d, i) => { if (i !== DSEL) return; g.strokeStyle = '#f28c28'; g.lineWidth = Math.max(1, A.width / 256); const r = d.size * A.width / 2 + 3; g.strokeRect(d.u * A.width - r, d.v * A.height - r * d.img.height / d.img.width, 2 * r, 2 * r * d.img.height / d.img.width); });
+  $('#capB').textContent = 'Placement (press Apply for the real one)';
+}
+function placeAt(e) {
+  const d = DECALS[DSEL]; if (!d) return;
+  const r = e.target.getBoundingClientRect(), c = e.target, ar = c.width / c.height, br = r.width / r.height;
+  // the canvas is drawn "contain": find the picture inside the box
+  const pw = ar > br ? r.width : r.height * ar, ph = ar > br ? r.width / ar : r.height, ox = (r.width - pw) / 2, oy = (r.height - ph) / 2;
+  d.u = Math.min(1, Math.max(0, (e.clientX - r.left - ox) / pw)); d.v = Math.min(1, Math.max(0, (e.clientY - r.top - oy) / ph));
+  decPreview();
+}
+$('#cvA').onclick = placeAt; $('#cvB').onclick = placeAt;
+$('#cvA').classList.add('pick'); $('#cvB').classList.add('pick');
+document.addEventListener('click', e => {
+  const mk = e.target.closest('[data-mk]'); if (mk) { const c = decalCanvas(mk.dataset.mk); if (c) addDecal(c, {flag: 'US flag', flagS: 'US flag (subdued)', tape: 'Name tape', tab: 'Tab'}[mk.dataset.mk]); }
+  if (e.target.id === 'dImg') $('#dFile').click();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'dFile') return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image(); img.src = URL.createObjectURL(f);
+  try { await img.decode(); } catch (x) { return DT.toast('That image could not be read.', true); }
+  const c = document.createElement('canvas'), sc = Math.min(1, 1024 / Math.max(img.width, img.height));
+  c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  addDecal(c, f.name.replace(/\.[^.]+$/, '').slice(0, 24));
+});
+
+// ---------- whole outfit: the colour and pattern above on several pieces at once
+let WHOLE = [];
+const WSLOTS = ['Hat', 'Scarf', 'Jacket', 'Shirt', 'Gloves', 'Pants', 'Shoes', 'Vest', 'Backpack', 'Kneepads', 'Holster'];
+function wholeUi() {
+  const el = $('#wList'); if (!el || !OUT) return;
+  const def = (OUT.defaults || {})[SEX] || {};
+  el.innerHTML = WSLOTS.map(sl => {
+    const items = OUT.items.filter(i => i.slot_label === sl && i.models[SEX] && i.models[SEX].tex);
+    if (!items.length) return '';
+    const pick = SEL && SEL.slot === sl ? SEL.id : (def[sl] && items.some(i => i.id === def[sl]) ? def[sl] : '');
+    return `<div class="whole" data-s="${sl}"><input type="checkbox" ${pick ? 'checked' : ''}><span>${sl}</span><select>${'<option value="">(none)</option>' + items.map(i => `<option value="${esc(i.id)}" ${i.id === pick ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select><i></i></div>`;
+  }).join('');
+  $$('.whole select', el).forEach(sel => sel.onchange = () => { sel.parentNode.querySelector('input').checked = !!sel.value; });
+  $('#wApply').onclick = wholeApply; $('#wSave').onclick = wholeSave;
+}
+async function wholeApply() {
+  const rows = $$('#wList .whole').filter(r => r.querySelector('input').checked && r.querySelector('select').value);
+  if (!rows.length) return DT.toast('Tick the pieces to change first.', true);
+  const S = settingsNow(), own = !$('#own') || $('#own').checked;
+  if (!S.C && !S.tS && S.sat === 1 && S.bri === 1) return DT.toast('Pick a pattern or a colour above first.', true);
+  $('#wApply').disabled = $('#wSave').disabled = true; WHOLE = [];
+  let ok = 0;
+  for (const r of rows) {
+    const mark = r.querySelector('i'), it = OUT.items.find(i => i.id === r.querySelector('select').value), m = it.models[SEX];
+    mark.textContent = '…'; mark.className = 'muted';
+    try {
+      const t = await api(M + 'eligible?name=' + encodeURIComponent(m.tex));
+      if (!t.ok || t.role === 'normal') throw new Error(t.reason || 'not editable');
+      const ob = await (await fetch(M + 'original?name=' + encodeURIComponent(m.tex))).arrayBuffer(), oi = DDS.parse(ob), src = DDS.decode(ob, oi, 0);
+      let mask = null, mt = null;
+      if (m.mask) { try { const mb = await (await fetch(M + 'original?name=' + encodeURIComponent(m.mask))).arrayBuffer(), mi = DDS.parse(mb);
+        if (mi.width >= 8) { mask = {px: DDS.decode(mb, mi, 0), w: mi.width, h: mi.height}; mt = await api(M + 'eligible?name=' + encodeURIComponent(m.mask)); if (!mt.ok || mt.width !== mi.width) mt = null; } } catch (e) {} }
+      const px = recolor(src, t.width, t.height, mask, 'all', S);
+      const dds = await BCEnc.encodeDDS(unb64(t.header), t.format, px, t.width, t.height, t.mips, () => {});
+      let mdds = null;
+      if (mt && own) { const mp = new Uint8ClampedArray(mask.px); for (let i = 0; i < mp.length; i += 4) mp[i] = mp[i + 1] = mp[i + 2] = 0; mdds = await BCEnc.encodeDDS(unb64(mt.header), mt.format, mp, mt.width, mt.height, mt.mips, () => {}); }
+      const c = await api(M + 'check', {target: m.tex, dds: b64(dds)}), cm = mdds ? await api(M + 'check', {target: m.mask, dds: b64(mdds)}) : {ok: true, problems: []};
+      if (!c.ok || !cm.ok) throw new Error(c.problems.concat(cm.problems).join(' '));
+      await api(M + 'preview', {target: m.tex, dds: b64(dds)}); if (mdds) await api(M + 'preview', {target: m.mask, dds: b64(mdds)});
+      WHOLE.push({it, tex: m.tex, mask: m.mask, dds, mdds}); ok++;
+      mark.textContent = '✓'; mark.className = 'ok'; mark.title = '';
+    } catch (e) { mark.textContent = '✕'; mark.className = 'bad'; mark.title = e.message; }
+  }
+  $('#wRes').innerHTML = `${ok} of ${rows.length} piece(s) ready${ok < rows.length ? ' (hover ✕ for why)' : ''}. Shown on the agent above.`;
+  if (WHOLE.length) {
+    const p = new URLSearchParams({embed: 1, agent: SEX, try: WHOLE.map(x => x.it.id).join(',') + (WHOLE.length === 1 ? ',' : ''), preview: WHOLE.flatMap(x => x.mdds ? [x.tex, x.mask] : [x.tex]).join('|')});
+    $('#view').src = '/models?' + p;
+  }
+  $('#wApply').disabled = false; $('#wSave').disabled = !WHOLE.length;
+}
+async function wholeSave() {
+  let id = $('#pack').value;
+  if (id === '__new') {
+    const n = prompt('Name of the new look:', 'My outfit'); if (!n) return;
+    id = (await api(M + 'new', {name: n, description: 'Made in the Outfit Studio'})).id;
+    PACKS = await api(M + 'packs');
+  }
+  let saved = 0;
+  for (const x of WHOLE) {
+    const note = 'Outfit Studio (whole outfit): ' + x.it.name;
+    const r = await api(M + 'add', {id, target: x.tex, dds: b64(x.dds), note});
+    if (r.ok && x.mdds) await api(M + 'add', {id, target: x.mask, dds: b64(x.mdds), note: note + ' (colour mask)'});
+    if (r.ok) saved++;
+  }
+  DT.toast(`Saved ${saved} piece(s) to “${(PACKS.find(p => p.id === id) || {name: id}).name}”. Switch it on in Pack Manager.`);
+  $('#wSave').disabled = true; PACKS = await api(M + 'packs'); drawPackSelect(id);
+}
+function drawPackSelect(sel) {
+  const s = $('#pack'); if (!s) return;
+  s.innerHTML = PACKS.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('') + '<option value="__new">+ New look…</option>';
+}
+$$('#tabs button').forEach(b => b.onclick = () => { TAB = b.dataset.t; $$('#tabs button').forEach(x => x.classList.toggle('on', x === b)); $('#sex').style.display = TAB === 'weapons' ? 'none' : ''; loadItems(); });
+$$('#sex button').forEach(b => b.onclick = () => { SEX = b.dataset.v; $$('#sex button').forEach(x => x.classList.toggle('on', x === b)); SEL = null; drawList(); });
+$('#q').oninput = () => drawList();
+(async () => { await DT.mount('textures', $('header')); loadItems().catch(e => $('#list').innerHTML = `<div class="empty2 bad">${esc(e.message)}</div>`); })();
+</script>
+</body>
+</html>

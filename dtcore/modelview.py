@@ -8,6 +8,7 @@ Read-only - nothing here writes to the game folder.
 /api/models/outfits          every clothing and gear item: in-game name, slot, models, colours, where to get it
 /api/models/for_texture?name= models that use a texture (for the Texture Studio's live preview)
 /api/models/wardrobe         GET / POST the outfit items the user ticked as owned (wardrobe.json in the settings folder)
+/api/models/wardrobe_scan    POST {image}: item names read from one of your screenshots (wardscan.py), as suggestions
 """
 import base64
 import collections
@@ -177,6 +178,10 @@ class Catalog:
                 "uv": _b64f(g["uvs"]) if g["uvs"] else None, "idx": _b64i(g["indices"]),
                 "hidden": bool(re.search(r"partially_visible|_lod\d|_col$|shadow", p["name"], re.I)),
             })
+            if p.get("skin") and g.get("bi") is not None and max(g["bi"] or [0]) < len(p["skin"]):
+                parts[-1]["skin"] = {"bones": [b for b, _ in p["skin"]], "inv": _b64f([v for _, m in p["skin"] for v in m]),
+                                     "bi": base64.b64encode(bytes(g["bi"])).decode("ascii"),
+                                     "bw": base64.b64encode(bytes(g["bw"])).decode("ascii")}
         texs = self.textures(name)
         own = [t for t in texs if os.path.dirname(t) == os.path.dirname(name)]
         for p in parts:
@@ -187,7 +192,7 @@ class Catalog:
         except Exception:
             wp = [None] * len(m["bones"])
         for b, w in zip(m["bones"], wp):
-            bones.append({"name": b["name"], "parent": b["parent"], "pos": w,
+            bones.append({"name": b["name"], "parent": b["parent"], "pos": w, "m": b["matrix"],
                           "attach": bool(ATTACH_RX.search(b["name"])) and not NOISE_RX.search(b["name"]),
                           "skel": not NOISE_RX.search(b["name"]) and not SKEL_NOISE.search(b["name"])})
         out = {"name": name, "label": (classify(name) or ("", "", os.path.basename(name)[:-4], ""))[2],
@@ -272,6 +277,19 @@ class Handler:
         from .server import Response
         if op == "wardrobe":
             return wardrobe(arg if method == "POST" else None)
+        if op in ("wardrobe_scan", "wardrobe_scan_engine"):
+            from . import wardscan
+            if op == "wardrobe_scan_engine":
+                return {"engine": wardscan.engine(), "help": wardscan.NO_ENGINE}
+            if method != "POST":
+                return None
+            a = self.get_archive()
+            if self.outfits is None or self.outfits.a is not a:
+                self.outfits = characters.Outfits(a)
+            try:
+                return wardscan.scan(arg.get("image", ""), self.outfits.ensure()["items"])
+            except wardscan.ScanError as e:
+                return Response({"error": str(e)}, code=422)
         if method != "GET":
             return None
         try:

@@ -8,5 +8,10 @@
   "default_enabled": false,
   "inject": {
     "textures": "textures.js"
+  },
+  "tool": {
+    "title": "Example add-on",
+    "glyph": "◇",
+    "description": "A template to copy when making your own"
   }
 }

@@ -9,7 +9,7 @@ Everything is drawn procedurally - no images, logos or fonts from the game.
 import math
 import random
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QElapsedTimer
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, QElapsedTimer
 from PySide6.QtGui import (QColor, QConicalGradient, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF,
                            QRadialGradient, QFont)
 from PySide6.QtWidgets import QWidget
@@ -92,6 +92,7 @@ class Background(QWidget):
         self.fps = 24
         self.enabled = True
         self.only_rect = None          # when a tool page covers the content, only repaint this rect
+        self.still = None              # last full frame: shown (not animated) while a tool page covers the content
         self.rings_center = (0.80, 0.46)
         self.cache_size = None
         self.snow = []
@@ -116,9 +117,15 @@ class Background(QWidget):
         if not self.isVisible() or self.window().isMinimized():
             return
         if self.only_rect is not None:
-            self.update(self.only_rect)
-        else:
-            self.update()
+            return                     # covered by a tool page: hold still, keep the UI thread free
+        self.update()
+
+    def set_covered(self, rect):
+        """rect: the part still visible (the sidebar) while a tool page is shown, or None."""
+        if rect is not None and self.only_rect is None:
+            self.still = None          # take a fresh still on the next paint
+        self.only_rect = rect
+        self.update()
 
     # ------------------------------------------------------------ caches
     def _build(self, w, h):
@@ -179,11 +186,14 @@ class Background(QWidget):
             p.end()
             self.layer_fog.append(f)
         rnd = random.Random(5)
+        # snow: three depths, each drawn with a single call (round points of one size and alpha)
         self.snow = []
         for depth, n, size, speed, alpha in ((0, 140, 1.2, 18, 90), (1, 70, 2.0, 34, 150), (2, 24, 3.2, 60, 200)):
-            for _ in range(n):
-                self.snow.append([rnd.uniform(0, w), rnd.uniform(0, h), size * rnd.uniform(0.7, 1.3), speed * rnd.uniform(0.7, 1.3),
-                                  alpha, rnd.uniform(0, 6.28), rnd.uniform(0.3, 1.0)])
+            pen = QPen(QColor(235, 240, 248, alpha), size * 2)
+            pen.setCapStyle(Qt.RoundCap)
+            flakes = [(rnd.uniform(0, w), rnd.uniform(0, h), speed * rnd.uniform(0.7, 1.3), rnd.uniform(0, 6.28), rnd.uniform(0.3, 1.0))
+                      for _ in range(n)]
+            self.snow.append((pen, flakes))
         cols, rows = int((w + 80) / (26 * math.sqrt(3))) + 1, int((h + 80) / 39) + 1
         self.lit = [(rnd.randrange(cols), rnd.randrange(rows), rnd.uniform(0, 8), rnd.uniform(3, 7)) for _ in range(26)]
 
@@ -194,10 +204,26 @@ class Background(QWidget):
             return
         if self.cache_size != (w, h):
             self._build(w, h)
+        if self.only_rect is not None and self.still is not None and self.still.size() == self.size():
+            p = QPainter(self)          # covered by a tool page: repaint the sidebar from the held frame
+            p.drawPixmap(ev.rect(), self.still, ev.rect())
+            p.end()
+            return
         t = self.t.elapsed() / 1000.0 if self.enabled else 0.0
+        if self.only_rect is not None:      # first paint while covered (or after a resize): hold this frame
+            self.still = QPixmap(self.size())
+            p = QPainter(self.still)
+            self._frame(p, t, w, h)
+            p.end()
+            p = QPainter(self)
+            p.drawPixmap(ev.rect(), self.still, ev.rect())
+            p.end()
+            return
         p = QPainter(self)
-        if self.only_rect is not None:
-            p.setClipRect(self.only_rect)
+        self._frame(p, t, w, h)
+        p.end()
+
+    def _frame(self, p, t, w, h):
         p.drawPixmap(0, 0, self.sky)
         # lit hex cells
         ox, oy = 0, 0
@@ -230,13 +256,12 @@ class Background(QWidget):
         self._rings(p, t, w, h)
         # snow
         p.setRenderHint(QPainter.Antialiasing, True)
+        sin, W, H = math.sin, w + 10, h + 10
+        for pen, flakes in self.snow:
+            p.setPen(pen)
+            p.drawPoints(QPolygonF([QPointF((x0 + sin(t * 0.6 * sw + ph) * 14 * sw + t * 6 * sw) % W - 5, (y0 + t * sp) % H - 5)
+                                    for x0, y0, sp, ph, sw in flakes]))
         p.setPen(Qt.NoPen)
-        for s in self.snow:
-            x0, y0, size, speed, alpha, ph, sway = s
-            y = (y0 + t * speed) % (h + 10) - 5
-            x = (x0 + math.sin(t * 0.6 * sway + ph) * 14 * sway + t * 6 * sway) % (w + 10) - 5
-            p.setBrush(QColor(235, 240, 248, alpha))
-            p.drawEllipse(QPointF(x, y), size, size)
         # scan lines and sweep
         sy = (t * 60) % (h + 200) - 100
         sweep = QLinearGradient(0, sy - 60, 0, sy + 4)
@@ -244,7 +269,6 @@ class Background(QWidget):
         sweep.setColorAt(1, QColor(242, 140, 40, 22))
         p.fillRect(QRectF(0, sy - 60, w, 64), sweep)
         p.drawPixmap(0, 0, self.overlay)
-        p.end()
 
     def _rings(self, p, t, w, h):
         cx, cy = w * self.rings_center[0], h * self.rings_center[1]
@@ -268,11 +292,13 @@ class Background(QWidget):
         arcs(R * 1.12, 1.0, 34, 1, 0, 0)
         # tick marks
         p.setPen(QPen(QColor(242, 140, 40, 60), 1))
-        for i in range(72):
-            a = math.radians(i * 5 - t * 4)
-            r1 = R * 1.12
+        r1, cos, sin, rad = R * 1.12, math.cos, math.sin, math.radians
+        lines = []
+        for i in range(72):                 # one call for all 72 tick marks
+            a = rad(i * 5 - t * 4)
             r2 = r1 + (10 if i % 6 == 0 else 4)
-            p.drawLine(QPointF(cx + r1 * math.cos(a), cy + r1 * math.sin(a)), QPointF(cx + r2 * math.cos(a), cy + r2 * math.sin(a)))
+            lines.append(QLineF(cx + r1 * cos(a), cy + r1 * sin(a), cx + r2 * cos(a), cy + r2 * sin(a)))
+        p.drawLines(lines)
         # radar sweep: a soft wedge fading behind the leading edge
         a0 = (t * 40) % 360
         cg = QConicalGradient(cx, cy, -a0)

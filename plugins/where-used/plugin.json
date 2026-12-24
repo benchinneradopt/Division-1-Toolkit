@@ -5,5 +5,10 @@
   "author": "Division Toolkit",
   "description": "Builds an index of which files point to which (configs, materials, models, graph objects, map layers, and optionally every map tile). Then: click any texture, model or material and see everything that uses it - and what it uses.",
   "page": "index.html",
-  "default_enabled": true
+  "default_enabled": true,
+  "tool": {
+    "title": "Where Used",
+    "glyph": "⇄",
+    "description": "What uses a file, and what it uses"
+  }
 }

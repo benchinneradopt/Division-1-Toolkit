@@ -24,9 +24,9 @@ canvas{width:100%;height:auto;display:block}
 </style>
 </head>
 <body class="dt-app">
-<header><h1>DIVISION <span>GEAR VISIBILITY</span></h1><span class="status">research · hide backpack parts and stowed weapons</span>
+<header><h1>DIVISION <span>GEAR VISIBILITY</span></h1><span class="status">hide backpack parts and stowed weapons · cosmetic, solo PvE</span>
   <a class="dt-small" href="/studio" style="text-decoration:none;padding:6px 10px;margin-left:10px">← Texture Studio</a></header>
-<div class="lock">🔒 <div id="lockText"><b>Research only.</b> Edited models can be built and checked here, but not installed into the game in this version.</div></div>
+<div class="lock" style="border-color:#2c5a40;background:#16271e;color:#bfe6cf">✓ <div id="lockText"><b>Unlocked in 1.5.0.</b> Build and check an edit, then add it to a pack: Play modded installs it like a texture and puts the original back when the game closes. Exported packs keep only the recipe (which bones), so no game model is ever shared.</div></div>
 <div class="gv">
   <div class="col">
     <div class="card">
@@ -62,7 +62,8 @@ canvas{width:100%;height:auto;display:block}
       <h3 style="margin-top:0">Parts</h3>
       <div id="parts" class="muted" style="font-size:13px">No model selected.</div>
       <div class="row" style="margin-top:10px"><button class="btn" id="build" disabled>Build edited copy &amp; check</button></div>
-      <div class="toggle"><input type="checkbox" disabled> <div><b>Use in game</b> 🔒<br><span style="font-size:12px" id="lockSmall"></span></div></div>
+      <div class="toggle" style="display:block"><b>Use in game</b><div class="muted" style="font-size:12px;margin:4px 0 8px">After a successful check, add the edit to a pack and switch the pack on in Pack Manager.</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:6px"><select id="gPack"></select><button class="btn sec" id="gAdd" disabled>Add to pack</button></div></div>
     </div>
     <div class="card" id="repCard" style="display:none"><h3 style="margin-top:0">Check results</h3><div id="rep"></div></div>
   </div>
@@ -73,8 +74,6 @@ let M = null, HIDE = new Set();
 const short = n => n.split('/').slice(-2).join('/');
 async function find() {
   const r = await api('/api/mods/gear_models?' + new URLSearchParams({q: $('#q').value, all: $('#all').checked ? 1 : 0}));
-  $('#lockText').innerHTML = '<b>Research only.</b> ' + esc(r.lock_reason.replace(/^Research only in this version. /, ''));
-  $('#lockSmall').textContent = r.lock_reason;
   $('#count').textContent = `${fmt(r.total)} models${r.total > r.items.length ? ' (first ' + r.items.length + ')' : ''}`;
   $('#list').innerHTML = r.items.map(n => `<div class="it" data-n="${esc(n)}" title="${esc(n)}">${esc(short(n))}</div>`).join('');
   $$('#list .it').forEach(d => d.onclick = () => { $$('#list .it').forEach(x => x.classList.toggle('on', x === d)); open(d.dataset.n); });
@@ -95,7 +94,8 @@ async function open(name) {
   $('#repCard').style.display = 'none';
   upd(); draw();
 }
-function upd() { $('#build').disabled = !M || !HIDE.size; }
+let BUILT = null;
+function upd() { $('#build').disabled = !M || !HIDE.size; $('#gAdd').disabled = !BUILT || !M || BUILT !== M.name + '|' + [...HIDE].sort().join(','); }
 $('#after').onchange = draw;
 
 function hiddenSet() {
@@ -146,6 +146,7 @@ $('#build').onclick = async () => {
   try {
     const r = await api('/api/mods/gear_build', {name: M.name, hide: [...HIDE]});
     const d = r.dry_run || {};
+    BUILT = r.ok && d.ok ? M.name + '|' + [...HIDE].sort().join(',') : null;
     $('#rep').innerHTML = `<div class="${r.ok && d.ok ? 'ok' : 'bad'}"><b>${r.ok && d.ok ? '✓ Works: the edit is valid and the installer could place it.' : '✕ Problem found'}</b></div>
       ${r.problems && r.problems.length ? `<ul class="bad">${r.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
       <div class="kv" style="margin-top:8px">
@@ -161,7 +162,18 @@ $('#build').onclick = async () => {
   } catch (e) { $('#rep').innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
   upd();
 };
-(async () => { await DT.mount('textures', $('header')); find(); })();
+async function packs(sel) {
+  const P = await api('/api/mods/packs');
+  $('#gPack').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('') + '<option value="__new">+ New pack "Gear visibility"</option>';
+}
+$('#gAdd').onclick = async () => {
+  let id = $('#gPack').value;
+  if (id === '__new') { id = (await api('/api/mods/new', {name: 'Gear visibility', description: 'Hidden backpack parts (Gear Visibility).'})).id; }
+  const r = await api('/api/mods/add_model', {id, target: M.name, hide: [...HIDE]});
+  if (r.ok) { DT.toast('Added. Switch the pack on in Pack Manager, then Play modded.'); packs(id); }
+  else DT.toast((r.problems || []).join(' ') || 'Could not add', true);
+};
+(async () => { await DT.mount('textures', $('header')); find(); packs(); })();
 </script>
 </body>
 </html>

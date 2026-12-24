@@ -49,15 +49,27 @@ VERSION = division_toolkit.VERSION
 TOOLS = [("toolkit", division_toolkit), ("textures", texture_viewer), ("audio", audio_browser), ("maps", map_reader)]
 SERVERS = dict(TOOLS)
 # sidebar / home tiles: (id, server, page, glyph, title, description)
-ROWS = [
-    ("toolkit", "toolkit", "", "▣", T("Toolkit"), T("Browse and extract files, gameplay numbers, realism patch, damage calculator")),
-    ("textures", "textures", "", "▧", T("Texture Viewer"), T("Every texture by category, full resolution, export .dds or .png")),
-    ("models", "textures", "models", "◆", T("Model Viewer"), T("Weapons, wearables, agents and NPCs in 3D, skeletons, outfits and where to get them")),
-    ("wardrobe", "textures", "wardrobe", "▤", T("Wardrobe"), T("Tick the outfit pieces you own, see where to get the rest")),
-    ("studio", "textures", "studio", "✎", T("Texture Studio"), T("Cosmetic texture packs, Play modded, session reports")),
-    ("workshop", "toolkit", "workshop", "⚒", T("Mod Workshop"), T("Plugins, recipes, formats, where-used, ideas for modders")),
-    ("audio", "audio", "", "♪", T("Audio Browser"), T("Sound effects, music and voice lines in 9 languages")),
-    ("maps", "maps", "", "⌗", T("Map Reader"), T("The game's own map, tiles and what is in them")),
+SECTIONS = [  # (id, sidebar title, line on Home)
+    ("play", T("PLAY WITH MODS"), T("For players: install mods, dress your agent, look up loot and lore.")),
+    ("make", T("MAKE MODS"), T("For modders: build texture packs, dig through the files, read crash reports.")),
+]
+ROWS = [  # (id, server, page, glyph, title, description, section)
+    ("packs", "textures", "packs", "☰", T("Pack Manager"), T("Install mods from Nexus, turn them on, set the order, play modded"), "play"),
+    ("outfits", "textures", "outfits", "✦", T("Outfit Studio"), T("Recolor zones and camo patterns on outfits, gear and weapons, saved as looks"), "play"),
+    ("gear", "textures", "gear", "◇", T("Gear Visibility"), T("Hide backpack parts and the stowed weapon"), "play"),
+    ("wardrobe", "textures", "wardrobe", "▤", T("Wardrobe"), T("Tick the outfit pieces you own, see where to get the rest"), "play"),
+    ("loot", "textures", "loot", "◈", T("Loot Explorer"), T("Where every item drops: missions, named enemies, vendors, caches"), "play"),
+    ("codex", "textures", "codex", "▥", T("Gear & Intel"), T("Gear sets, talents, phone recordings, ECHOs and loading tips"), "play"),
+    ("models", "textures", "models", "◆", T("Model Viewer"), T("Weapons, wearables, agents and NPCs in 3D, export .glb for Blender"), "play"),
+    ("anims", "textures", "anims", "↻", T("Animation Viewer"), T("Every move on your agent: walk, run, aim, shoot, reload, cover, vault, doors, pick-ups, emotes"), "play"),
+    ("cut", "textures", "cut", "✂", T("E3 & Cut Content"), T("E3 leftovers, cut features and pieces you can't get, with what can go in the game"), "play"),
+    ("studio", "textures", "studio", "✎", T("Texture Studio"), T("Make cosmetic texture packs, Play modded, session reports"), "make"),
+    ("textures", "textures", "", "▧", T("Texture Viewer"), T("Every texture by category, full resolution, export .dds or .png"), "make"),
+    ("toolkit", "toolkit", "", "▣", T("Toolkit"), T("Browse and extract files, gameplay numbers, realism patch, damage calculator"), "make"),
+    ("workshop", "toolkit", "workshop", "⚒", T("Mod Workshop"), T("Plugins, recipes, formats, where-used, ideas for modders"), "make"),
+    ("tracker", "textures", "tracker", "◉", T("Debug Tracker"), T("Live feed with plain-English notes, crash history, bug reports"), "make"),
+    ("audio", "audio", "", "♪", T("Audio Browser"), T("Sound effects, music and voice lines in 9 languages"), "make"),
+    ("maps", "maps", "", "⌗", T("Map Reader"), T("The game's own map, tiles and what is in them"), "make"),
 ]
 ROW = {r[0]: r for r in ROWS}
 ACCENT = "#F28C28"
@@ -82,11 +94,19 @@ QPushButton#play { text-align: left; padding: 9px 14px 9px 16px; margin: 6px 14p
                    border-radius: 3px; background: rgba(242,140,40,0.16); color: white; font: 700 13px "%(head)s"; letter-spacing: 2px; }
 QPushButton#play:hover { background: %(acc)s; color: #111; }
 QPushButton#play:disabled { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.04); color: #8b939c; }
+QPushButton#playv { text-align: left; padding: 5px 14px 5px 16px; margin: 0 14px 6px; border: 1px solid rgba(255,255,255,0.16);
+                    border-radius: 3px; background: transparent; color: #c3cad2; font: 600 11px "%(head)s"; letter-spacing: 1.5px; }
+QPushButton#playv:hover { border-color: %(acc)s; color: white; background: rgba(242,140,40,0.08); }
+QPushButton#playv:disabled { border-color: rgba(255,255,255,0.08); color: #5d646c; }
 QComboBox { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 3px;
             padding: 5px 10px; color: #e6e8eb; min-width: 170px; }
 QComboBox:hover { border-color: %(acc)s; }
 QComboBox QAbstractItemView { background: #15181c; color: #e6e8eb; selection-background-color: %(acc)s; selection-color: #111; }
 QLabel#navhead { color: #6f7883; font-size: 10px; letter-spacing: 1.5px; padding: 12px 18px 4px; }
+QPushButton#navsec { text-align: left; color: #8b939c; font-size: 10px; letter-spacing: 1.5px; padding: 12px 18px 4px; border: 0;
+                     background: transparent; }
+QPushButton#navsec:hover { color: white; }
+QLabel#secHead { color: %(acc)s; font: 600 12px "%(head)s"; letter-spacing: 2px; padding-top: 6px; }
 QFrame#glass { background: rgba(14,17,21,0.62); border: 1px solid rgba(242,140,40,0.20); border-radius: 4px; }
 QFrame#tile { background: rgba(14,17,21,0.58); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; }
 QFrame#tile:hover { border: 1px solid rgba(242,140,40,0.75); background: rgba(30,24,16,0.80); }
@@ -165,6 +185,23 @@ if HAVE_WEB:
                 print("page: %s (%s:%s)" % (msg, src.rsplit("/", 1)[-1], line))
 
 
+def see_through(sa):
+    """A scroll area over the animated background. Qt marks a scroll area's page as filling its own background,
+    so the app stopped repainting what lies behind it and see-through tiles smeared into copies when it scrolled.
+    Here the page and the viewport are see-through for real, and a scroll repaints the strip from the background up."""
+    w = sa.widget()
+    for x in (sa, sa.viewport(), w):
+        if x is None:
+            continue
+        x.setAttribute(Qt.WA_TranslucentBackground, False)
+        x.setAttribute(Qt.WA_NoSystemBackground, False)
+        x.setAttribute(Qt.WA_OpaquePaintEvent, False)
+        x.setAutoFillBackground(False)
+    sa.setStyleSheet(sa.styleSheet() + " QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+    win = lambda: sa.window()
+    sa.verticalScrollBar().valueChanged.connect(lambda _v: win().update(QRect(sa.viewport().mapTo(win(), QPoint(0, 0)), sa.viewport().size())))
+
+
 class ToolPage(QWidget):
     """A tool shown inside the app: a thin bar (title, back, reload, open in browser) and the page."""
 
@@ -181,18 +218,49 @@ class ToolPage(QWidget):
         bl.addWidget(self.title)
         bl.addStretch(1)
         for text, tip, fn in (("◀", "Back", self.back), ("⟳", "Reload", self.reload),
-                              ("↗", T("Open in your browser"), lambda: QDesktopServices.openUrl(QUrl(self.view.url() if HAVE_WEB else self.url)))):
+                              ("↗", T("Open in your browser"), lambda: QDesktopServices.openUrl(QUrl(self.view.url() if self.view else self.url)))):
             b = QPushButton(text, objectName="tb")
             b.setToolTip(tip)
             b.clicked.connect(fn)
             bl.addWidget(b)
         lay.addWidget(bar)
+        self.lay = lay
+        # the web view (a browser engine) is made only once you stay on the page for a moment, so clicking
+        # quickly through the sidebar never starts a dozen pages loading at once
+        self.view = None
+        self.hold = QLabel(T("Opening…"), objectName="dim", alignment=Qt.AlignCenter)
+        self.hold.setStyleSheet("background:#121417;")
+        lay.addWidget(self.hold, 1)
+        self.hidden_at = 0.0
+        self.frozen = False
+
+    def ensure(self):
+        if self.view is not None:
+            return
         self.view = QWebEngineView()
-        self.view.setPage(Page(app.profile, app, self.view))
+        self.view.setPage(Page(self.app.profile, self.app, self.view))
         self.view.page().setBackgroundColor(QColor(18, 20, 23))
         self.view.loadFinished.connect(self._loaded)
-        self.view.setUrl(QUrl(url))
-        lay.addWidget(self.view, 1)
+        self.view.setUrl(QUrl(self.url))
+        self.lay.replaceWidget(self.hold, self.view)
+        self.hold.deleteLater()
+        self.hold = None
+
+    def navigate(self, url):
+        self.url = url
+        if self.view is not None:
+            self.view.setUrl(QUrl(url))
+
+    def set_frozen(self, on):
+        """A page left in the background stops its timers and drawing; it wakes up as it was."""
+        if self.view is None or on == self.frozen or not hasattr(QWebEnginePage, "LifecycleState"):
+            return
+        try:
+            st = QWebEnginePage.LifecycleState
+            self.view.page().setLifecycleState(st.Frozen if on else st.Active)
+            self.frozen = on
+        except Exception:
+            pass
 
     def _loaded(self, ok):
         if not ok:
@@ -202,10 +270,12 @@ class ToolPage(QWidget):
                                            0, lambda r: print("page loaded: %s" % r))
 
     def back(self):
-        self.view.back()
+        if self.view:
+            self.view.back()
 
     def reload(self):
-        self.view.reload()
+        if self.view:
+            self.view.reload()
 
 
 class Tile(QFrame):
@@ -213,7 +283,7 @@ class Tile(QFrame):
         super().__init__(objectName="tile")
         self.fn = fn
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(92)
+        self.setMinimumHeight(98)
         g = QGridLayout(self)
         g.setContentsMargins(14, 12, 14, 12)
         ic = QLabel(glyph)
@@ -422,9 +492,21 @@ class MainWindow(QWidget):
         # sidebar
         side = QFrame(objectName="side")
         side.setFixedWidth(232)
-        sl = QVBoxLayout(side)
-        sl.setContentsMargins(0, 10, 0, 10)
+        sl0 = QVBoxLayout(side)
+        sl0.setContentsMargins(0, 10, 0, 10)
+        sl0.setSpacing(1)
+        navw = QWidget()
+        navw.setAttribute(Qt.WA_TranslucentBackground)
+        sl = QVBoxLayout(navw)               # the tool list scrolls when it is taller than the window
+        sl.setContentsMargins(0, 0, 0, 0)
         sl.setSpacing(1)
+        sc = QScrollArea()
+        sc.setWidget(navw)
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        see_through(sc)
+        sl0.addWidget(sc, 1)
         self.side = side
         self.add_nav(sl, "home", T("⌂   Home"))
         self.play_btn = QPushButton(T("▶   PLAY"), objectName="play")
@@ -432,9 +514,41 @@ class MainWindow(QWidget):
         self.play_btn.setToolTip(T("Start The Division through Steam"))
         self.play_btn.clicked.connect(self.play_game)
         sl.addWidget(self.play_btn)
-        sl.addWidget(QLabel(T("TOOLS"), objectName="navhead"))
-        for rid, _, _, glyph, title, _ in ROWS:
-            self.add_nav(sl, rid, "%s   %s" % (glyph, title))
+        self.vanilla_btn = QPushButton(T("▷   PLAY VANILLA"), objectName="playv")
+        self.vanilla_btn.setCursor(Qt.PointingHandCursor)
+        self.vanilla_btn.setToolTip(T("Start the game with the original files only. Your mods stay installed in the "
+                                      "toolkit and keep their on/off choices for next time."))
+        self.vanilla_btn.clicked.connect(self.play_vanilla)
+        sl.addWidget(self.vanilla_btn)
+        collapsed = set(settings.load().get("nav_collapsed") or [])
+        self.sec_boxes = {}
+        for sec, stitle, _ in SECTIONS:
+            hb = QPushButton("", objectName="navsec")
+            hb.setCursor(Qt.PointingHandCursor)
+            sl.addWidget(hb)
+            box = QWidget()
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.setSpacing(1)
+            for rid, _, _, glyph, title, _, rsec in ROWS:
+                if rsec == sec:
+                    self.add_nav(bl, rid, "%s   %s" % (glyph, title))
+            sl.addWidget(box)
+            self.sec_boxes[sec] = (hb, box, stitle)
+            hb.clicked.connect(lambda _=False, k=sec: self.toggle_section(k))
+            self.show_section(sec, sec not in collapsed)
+        hb = QPushButton("", objectName="navsec")
+        hb.setCursor(Qt.PointingHandCursor)
+        sl.addWidget(hb)
+        box = QWidget()
+        self.addon_nav = QVBoxLayout(box)
+        self.addon_nav.setContentsMargins(0, 0, 0, 0)
+        self.addon_nav.setSpacing(1)
+        sl.addWidget(box)
+        self.sec_boxes["addons"] = (hb, box, T("ADD-ONS"))
+        hb.clicked.connect(lambda _=False: self.toggle_section("addons"))
+        self.show_section("addons", "addons" not in collapsed)
+        hb.hide()
         self.extra_head = QLabel(T("OPEN PAGES"), objectName="navhead")
         self.extra_head.hide()
         sl.addWidget(self.extra_head)
@@ -442,13 +556,13 @@ class MainWindow(QWidget):
         self.extra_box.setSpacing(1)
         sl.addLayout(self.extra_box)
         sl.addStretch(1)
-        sl.addWidget(QLabel(T("APP"), objectName="navhead"))
-        self.add_nav(sl, "settings", T("⚙   Settings"))
-        self.add_nav(sl, "log", T("≡   Log"))
+        sl0.addWidget(QLabel(T("APP"), objectName="navhead"))
+        self.add_nav(sl0, "settings", T("⚙   Settings"))
+        self.add_nav(sl0, "log", T("≡   Log"))
         self.mods_label = QLabel("", objectName="dim")
         self.mods_label.setWordWrap(True)
         self.mods_label.setContentsMargins(18, 8, 12, 0)
-        sl.addWidget(self.mods_label)
+        sl0.addWidget(self.mods_label)
         body.addWidget(side)
 
         self.stack = QStackedWidget()
@@ -472,8 +586,20 @@ class MainWindow(QWidget):
         if setup_guide.needed():
             self.show_setup()
 
+    def show_section(self, sec, on):
+        hb, box, title = self.sec_boxes[sec]
+        box.setVisible(on)
+        hb.setText(("▾  " if on else "▸  ") + title)
+
+    def toggle_section(self, sec):
+        on = not self.sec_boxes[sec][1].isVisible()
+        self.show_section(sec, on)
+        c = set(settings.load().get("nav_collapsed") or [])
+        (c.discard if on else c.add)(sec)
+        settings.update(nav_collapsed=sorted(c))
+
     def add_nav(self, layout, key, text):
-        b = QPushButton(text, objectName="nav")
+        b = QPushButton(text.replace("&", "&&"), objectName="nav")
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(lambda: self.goto(key))
         layout.addWidget(b)
@@ -495,9 +621,18 @@ class MainWindow(QWidget):
         outer = QHBoxLayout(page)
         outer.setContentsMargins(34, 26, 28, 20)
         outer.setSpacing(22)
-        left = QVBoxLayout()
+        leftw = QWidget()
+        leftw.setAttribute(Qt.WA_TranslucentBackground)
+        left = QVBoxLayout(leftw)            # the tiles scroll when there are more than fit
+        left.setContentsMargins(0, 0, 8, 0)
         left.setSpacing(14)
-        outer.addLayout(left, 7)
+        lsc = QScrollArea()
+        lsc.setWidget(leftw)
+        lsc.setWidgetResizable(True)
+        lsc.setFrameShape(QFrame.NoFrame)
+        lsc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        see_through(lsc)
+        outer.addWidget(lsc, 7)
         hero = QHBoxLayout()
         hero.setSpacing(12)
         hero.addWidget(QLabel("DIVISION", objectName="h1"))
@@ -507,19 +642,50 @@ class MainWindow(QWidget):
         left.addWidget(QLabel(T("Study, mod and explore The Division's files. Read-only, except cosmetic texture packs "
                               "during Play modded."), objectName="sub"))
         left.addSpacing(6)
-        grid = QGridLayout()
-        grid.setSpacing(12)
         self.tiles = {}
-        for i, (rid, _, _, glyph, title, desc) in enumerate(ROWS):
-            t = Tile(glyph, title, desc, lambda r=rid: self.goto(r))
-            grid.addWidget(t, i // 2, i % 2)
-            self.tiles[rid] = t
-        left.addLayout(grid)
+        for sec, stitle, sdesc in SECTIONS:
+            hl = QHBoxLayout()
+            hl.addWidget(QLabel(stitle, objectName="secHead"))
+            d = QLabel(sdesc, objectName="dim")
+            hl.addWidget(d, 1)
+            left.addLayout(hl)
+            grid = QGridLayout()
+            grid.setSpacing(10)
+            rows = [r for r in ROWS if r[6] == sec]
+            for i, (rid, _, _, glyph, title, desc, _) in enumerate(rows):
+                t = Tile(glyph, title, desc, lambda r=rid: self.goto(r))
+                grid.addWidget(t, i // 2, i % 2)
+                self.tiles[rid] = t
+            for c in range(2):
+                grid.setColumnStretch(c, 1)
+            left.addLayout(grid)
+            left.addSpacing(4)
+        hl = QHBoxLayout()
+        self.addon_head = QLabel(T("ADD-ONS"), objectName="secHead")
+        hl.addWidget(self.addon_head)
+        self.addon_desc = QLabel(T("Tools from the plugins you switched on."), objectName="dim")
+        hl.addWidget(self.addon_desc, 1)
+        left.addLayout(hl)
+        self.addon_grid = QGridLayout()
+        self.addon_grid.setSpacing(10)
+        for c in range(2):
+            self.addon_grid.setColumnStretch(c, 1)
+        left.addLayout(self.addon_grid)
+        self.addon_head.hide()
+        self.addon_desc.hide()
         left.addStretch(1)
 
-        right = QVBoxLayout()
+        rightw = QWidget()
+        right = QVBoxLayout(rightw)            # the right column scrolls too, so a short window never crushes its cards
+        right.setContentsMargins(0, 0, 8, 0)
         right.setSpacing(14)
-        outer.addLayout(right, 4)
+        rsc = QScrollArea()
+        rsc.setWidget(rightw)
+        rsc.setWidgetResizable(True)
+        rsc.setFrameShape(QFrame.NoFrame)
+        rsc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        see_through(rsc)
+        outer.addWidget(rsc, 4)
         right.addSpacing(64)
         g, gl = self.glass(T("Game"))
         self.game_label = QLabel("", objectName="dim")
@@ -544,7 +710,10 @@ class MainWindow(QWidget):
         self.mods_home.setWordWrap(True)
         ml.addWidget(self.mods_home)
         row = QHBoxLayout()
-        b = QPushButton(T("Texture Studio"), objectName="primary")
+        b = QPushButton(T("Pack Manager"), objectName="primary")
+        b.clicked.connect(lambda: self.goto("packs"))
+        row.addWidget(b)
+        b = QPushButton(T("Texture Studio"), objectName="btn")
         b.clicked.connect(lambda: self.goto("studio"))
         row.addWidget(b)
         row.addStretch(1)
@@ -632,7 +801,7 @@ class MainWindow(QWidget):
         row.addWidget(self.lang_box)
         row.addStretch(1)
         lgl.addLayout(row)
-        lgl.addWidget(QLabel(T("The app restarts to switch language. Tool pages are in English for now."), objectName="dim"))
+        lgl.addWidget(QLabel(T("The app restarts to switch language. Tool pages are translated too; a few longer notes stay in English."), objectName="dim"))
         l.addWidget(lg)
         r, rl = self.glass(T("Setup and reset"))
         rl.addWidget(QLabel(T("Run the first-launch guide again, or wipe everything the toolkit saved on this computer and "
@@ -654,6 +823,7 @@ class MainWindow(QWidget):
         scroll.setAttribute(Qt.WA_TranslucentBackground)
         scroll.viewport().setAutoFillBackground(False)
         scroll.setWidget(page)
+        see_through(scroll)
         return scroll
 
     # ------------------------------------------------------------ setup guide, reset, play
@@ -667,7 +837,7 @@ class MainWindow(QWidget):
         self.side.hide()
         self.current = "setup"
         self.stack.setCurrentWidget(self.setup_page)
-        self.bg.only_rect = None
+        self.bg.set_covered(None)
         self.update_fps()
 
     def end_setup(self):
@@ -716,7 +886,25 @@ class MainWindow(QWidget):
         subprocess.Popen(args, **kw)
         os._exit(0)
 
+    def mods_on(self):
+        """How many mod packs are switched on (what PLAY would use)."""
+        try:
+            return len(settings.load().get("mod_packs_enabled") or [])
+        except Exception:
+            return 0
+
     def play_game(self):
+        """PLAY: with the switched-on mods (Play modded and its checklist), or plain when none are on."""
+        if self.mods_on() and not self.game_up and mods.SESSION["phase"] not in mods.ACTIVE \
+                and (settings.load().get("game") or ""):   # Texture Studio handles leftovers (Restore first)
+            r = ROW["studio"]
+            self.open_url("studio", self.url_for(r[1], "studio?play=1&t=%d" % int(time.time())), r[4])
+            self.status.setText(T("Play modded: tick the checklist to start the game with your mods."))
+            return
+        self.play_vanilla()
+
+    def play_vanilla(self):
+        """PLAY VANILLA: the game's original files only. Mods stay in the toolkit, still switched on for next time."""
         game = settings.load().get("game") or ""
         if not game:
             QMessageBox.information(self, "Play", T("Pick your Division folder first (Home or Settings)."))
@@ -751,7 +939,7 @@ class MainWindow(QWidget):
             QMessageBox.warning(self, "Play", T("Steam could not be asked to start the game:\n%s\n\nStart it from "
                                 "Steam instead.") % ex)
             return
-        print("Play: asked Steam to start The Division")
+        print("Play: asked Steam to start The Division (original files)")
         self.play_asked = time.time()
         self.status.setText(T("Asked Steam to start The Division…"))
         self.tick()
@@ -774,11 +962,15 @@ class MainWindow(QWidget):
         elif time.time() - self.play_asked < 120:
             text, tip, on = T("…   STARTING"), T("Waiting for Steam to start the game"), False
         else:
-            text, tip, on = T("▶   PLAY"), T("Start The Division through Steam"), True
+            n = self.mods_on()
+            tip = (T("Start The Division with your %d mod(s) on (Play modded)") % n) if n else T("Start The Division through Steam")
+            text, on = T("▶   PLAY"), True
+        if self.play_btn.toolTip() != tip:
+            self.play_btn.setToolTip(tip)
         if self.play_btn.text() != text:
             self.play_btn.setText(text)
-            self.play_btn.setToolTip(tip)
             self.play_btn.setEnabled(on)
+            self.vanilla_btn.setEnabled(on)
             self.play_home.setEnabled(on)
             if self.game_up and self.play_asked:
                 self.status.setText(T("The Division is running. Have fun out there, agent."))
@@ -796,21 +988,33 @@ class MainWindow(QWidget):
 
     # ------------------------------------------------------------ navigation
     def show_page(self, key):
-        self.current = key
+        prev, self.current = self.current, key
         for k, b in list(self.nav.items()) + list(self.extra_nav.items()):
-            b.setProperty("on", "true" if k == key else "false")
-            b.style().unpolish(b)
-            b.style().polish(b)
+            want = "true" if k == key else "false"
+            if b.property("on") != want:             # restyle only the buttons that change
+                b.setProperty("on", want)
+                b.style().unpolish(b)
+                b.style().polish(b)
         if self.setup_page is not None and self.stack.currentWidget() is self.setup_page:
             return
         w = {"home": self.home, "settings": self.settings_page, "log": self.log_page}.get(key) or self.pages.get(key)
+        old = self.pages.get(prev)
+        if old is not None and prev != key:
+            old.hidden_at = time.time()
+        if key in self.pages:
+            page = self.pages[key]
+            page.hidden_at = 0.0
+            page.set_frozen(False)
+            if page.view is None:
+                QTimer.singleShot(160, lambda: self.current == key and key in self.pages and self.pages[key].ensure())
         if w is not None:
             self.stack.setCurrentWidget(w)
-        # a tool page covers the background: only the sidebar keeps animating
+        # a tool page covers the background: it holds still so the UI thread stays free
         covered = key in self.pages or key == "log"
-        self.bg.only_rect = QRect(self.side.mapTo(self, QPoint(0, 0)), self.side.size()) if covered else None
+        self.bg.set_covered(QRect(self.side.mapTo(self, QPoint(0, 0)), self.side.size()) if covered else None)
+        if not covered:
+            self.tick()                              # Home and Settings show fresh states right away
         self.update_fps()
-        self.bg.update()
 
     def goto(self, key):
         if key in ("home", "settings", "log"):
@@ -844,7 +1048,7 @@ class MainWindow(QWidget):
         if key is None:
             key = app_id or "page"
         if key in self.pages:
-            self.pages[key].view.setUrl(QUrl(url))
+            self.pages[key].navigate(url)
             return self.show_page(key)
         self.open_url(key, url)
 
@@ -857,8 +1061,7 @@ class MainWindow(QWidget):
         if key in self.pages:
             page = self.pages[key]
             if url and url != page.url:
-                page.url = url
-                page.view.setUrl(QUrl(url))
+                page.navigate(url)
             return self.show_page(key)
         if not title:
             if key.startswith("plugin-"):
@@ -870,7 +1073,7 @@ class MainWindow(QWidget):
         self.pages[key] = page
         self.stack.addWidget(page)
         if key not in self.nav:
-            b = QPushButton("◇   " + title, objectName="nav")
+            b = QPushButton("◇   " + title.replace("&", "&&"), objectName="nav")
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda: self.show_page(key))
             b.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -914,7 +1117,7 @@ class MainWindow(QWidget):
         self.bg.setGeometry(self.rect())
         self.bg.lower()
         if self.bg.only_rect is not None:
-            self.bg.only_rect = QRect(self.side.mapTo(self, QPoint(0, 0)), self.side.size())
+            self.bg.set_covered(QRect(self.side.mapTo(self, QPoint(0, 0)), self.side.size()))
         super().resizeEvent(e)
 
     def _edges(self, pos):
@@ -1131,6 +1334,20 @@ class MainWindow(QWidget):
         return T("● ready"), "#4caf7d"
 
     def tick(self):
+        self.ticks = getattr(self, "ticks", 0) + 1
+        # pages left in the background for 20 s are frozen (no timers, no drawing) until you go back
+        now = time.time()
+        for k, pg in self.pages.items():
+            if k != self.current and pg.hidden_at and now - pg.hidden_at > 20:
+                pg.set_frozen(True)
+        if self.current not in ("home", "settings", "setup") and self.ticks % 5:
+            # a tool page is on top: Home's tiles and lists are hidden, refresh them only every 5 s
+            try:
+                self.mods_status()
+                self.update_play()
+            except Exception as ex:
+                print("status: %s" % ex)
+            return
         try:
             s = settings.load()
             game = s.get("game") or ""
@@ -1154,7 +1371,8 @@ class MainWindow(QWidget):
                 self.tiles[rid].state.setText("<span style='color:%s'>%s</span>" % (color, text))
             self.mods_status()
             self.update_play()
-            self.refresh_plugins()
+            if self.ticks % 5 == 1 or self.plug_sig is None:
+                self.refresh_plugins()              # scans the plugin folders: every 5 s is plenty
             t = time.time()
             self.titlebar.info.setText("NETWORK ONLINE   ·   40.7128 N  74.0060 W   ·   -12 °C SNOW   ·   SIGNAL %d%%   ·   GAME FILES %s" % (
                 86 + int(6 * __import__("math").sin(t / 3)), "MODDED" if mods.load_state().get("installed") else "ORIGINAL"))
@@ -1194,8 +1412,10 @@ class MainWindow(QWidget):
             w = self.plug_box.takeAt(0).widget()
             if w:
                 w.deleteLater()
+        self.refresh_addons(items)
         for x in items[:8]:
             row = QWidget()
+            row.setMinimumHeight(30)
             rl = QHBoxLayout(row)
             rl.setContentsMargins(0, 0, 0, 0)
             cb = QCheckBox(x["name"] + ("" if x["builtin"] else "  (added)"))
@@ -1213,6 +1433,36 @@ class MainWindow(QWidget):
             self.plug_box.addWidget(row)
         if len(items) > 8:
             self.plug_box.addWidget(QLabel(T("+ %d more in Manage…") % (len(items) - 8), objectName="dim"))
+
+    def refresh_addons(self, items):
+        """Switched-on plugins with a page and a "tool" card get a sidebar row and a Home tile."""
+        tools = [x for x in items if x.get("enabled") and x.get("page") and x.get("tool")]
+        for lay in (self.addon_nav, self.addon_grid):
+            while lay.count():
+                w = lay.takeAt(0).widget()
+                if w:
+                    w.deleteLater()
+        for k in [k for k in self.nav if k.startswith("plugin-")]:
+            if k not in self.extra_nav:
+                del self.nav[k]
+        for i, x in enumerate(tools):
+            key, t = "plugin-" + x["id"], x["tool"]
+            url = self.url_for("toolkit", "plugins/%s/" % x["id"])
+            go = (lambda _=False, k=key, u=url, n=t["title"]: self.open_url(k, u, n))
+            b = QPushButton(("%s   %s" % (t["glyph"], t["title"])).replace("&", "&&"), objectName="nav")
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(t["description"])
+            b.clicked.connect(go)
+            self.addon_nav.addWidget(b)
+            if key in self.extra_nav:            # was opened before as a loose page: now it has a home here
+                self.extra_nav.pop(key).deleteLater()
+            self.nav[key] = b
+            tile = Tile(t["glyph"], t["title"], t["description"] + ("" if x.get("builtin") else T("  (added)")), go)
+            self.addon_grid.addWidget(tile, i // 2, i % 2)
+        on = bool(tools)
+        self.sec_boxes["addons"][0].setVisible(on)
+        self.addon_head.setVisible(on)
+        self.addon_desc.setVisible(on)
 
     def toggle_plugin(self, p, on, cb):
         if on and (p.get("warning") or not p["builtin"]):
@@ -1281,6 +1531,7 @@ def main():
         except Exception:
             pass
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-gpu-blocklist")
+    sys.setswitchinterval(0.002)      # the tools' servers share this process: hand the UI thread its turn sooner
     app = QApplication(sys.argv)
     app.setApplicationName("Division Toolkit")
     body, head, mono = pick_fonts(app)

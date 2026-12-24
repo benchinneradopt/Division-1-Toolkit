@@ -328,7 +328,12 @@ DT.handlers.actions = m => {
     if (ST && (ST.loaded || ST.error)) break;
     await new Promise(r => setTimeout(r, 1000));
   }
-  load();
+  // opened from another tool: ?open=a.dds|b.dds&label=… lists just those textures and shows the first
+  const qs = new URLSearchParams(location.search), want = (qs.get('open') || '').split('|').filter(Boolean);
+  if (want.length) ONLY = {names: want, label: qs.get('label') || 'Opened from another tool'};
+  if (qs.get('q')) $('#q').value = qs.get('q');
+  await load();
+  if (want.length) open(want[0]);
 })();
 </script>
 </body>

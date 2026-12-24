@@ -33,7 +33,7 @@ from . import settings
 
 CH = "rogue/baked/art/[characters]/"
 GSD = "rogue/game system data/"
-CACHE_VERSION = 12
+CACHE_VERSION = 13
 
 NPC_FACTIONS = [
     ("lmb", "Last Man Battalion"), ("cleaners", "Cleaners"), ("rikers", "Rikers"), ("thugs", "Rioters"),
@@ -169,18 +169,27 @@ def graph_files(archive, go):
         d = archive.read(go)
     except (KeyError, OSError):
         return None
-    model = tex = mask = None
+    model, ds, cs = None, [], []
     for m in re.findall(rb"rogue/baked/art/[\x20-\x7e]+?\.(?:mmb|dds)", d):
         n = m.decode("ascii", "replace").lower()
         if n.endswith(".mmb") and model is None:
             model = n
-        elif n.endswith("_d.dds") and tex is None:
-            tex = n
-        elif n.endswith("_c.dds") and mask is None:
-            mask = n
+        elif n.endswith("_d.dds"):
+            ds.append(n)
+        elif n.endswith("_c.dds"):
+            cs.append(n)
     if model is None:
         return None
-    return {"model": model, "tex": tex, "mask": mask}
+    # A graph object can name several materials (a backpack names its antenna's too): the piece's own
+    # texture is the one named after the model, not simply the first one listed.
+    stem = model[:-4]
+
+    def pick(lst, suffix):
+        own = [t for t in lst if t == stem + suffix]
+        near = [t for t in lst if t.startswith(stem)]
+        same = [t for t in lst if t.rsplit("/", 1)[0] == stem.rsplit("/", 1)[0]]
+        return (own or near or same or lst or [None])[0]
+    return {"model": model, "tex": pick(ds, "_d.dds"), "mask": pick(cs, "_c.dds")}
 
 
 # ---------------------------------------------------------------- outfit index
