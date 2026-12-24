@@ -1,5 +1,6 @@
 # Division Toolkit
 
+<img width="560" height="672" alt="Division-Toolkit-part-and-piece-editing" src="https://github.com/user-attachments/assets/f804500f-f171-4c18-b295-d1d6281696f3" />
 **All-in-one desktop modding toolkit for Tom Clancy's The Division (2016, PC).**
 Customize your agent's look, manage cosmetic mod packs, and explore the game's files, models, animations, audio and loot data.
 
