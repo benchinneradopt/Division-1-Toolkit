@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Example plugin (copy me) - Division Toolkit</title><link rel="stylesheet" href="/static/common.css"></head>
+<body class="dt-app">
+<header><h1>EXAMPLE <span>PLUGIN</span></h1></header>
+<div class="pad"><p>This page lives in the plugin's folder (<span class="mono">index.html</span>) and talks to its own route.</p>
+<button class="btn" id="b">Call /api/plugins/example/hello</button><pre id="o"></pre></div>
+<script src="/static/common.js"></script>
+<script>
+$('#b').onclick = async () => $('#o').textContent = JSON.stringify(await api('/api/plugins/example/hello'), null, 2);
+DT.mount('toolkit', $('header'), {needsGame: false});
+</script>
+</body>
+</html>

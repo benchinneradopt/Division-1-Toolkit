@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+:root{--bg:#121417;--panel:#1a1d21;--line:#2a2f35;--text:#e6e8eb;--dim:#9aa3ad;--accent:#f28c28;--good:#4caf7d;--bad:#e5534b;--mono:ui-monospace,Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);background:#0e1013}
+header h1{font-size:16px;margin:0;letter-spacing:.5px}
+header h1 span{color:var(--accent)}
+#status{color:var(--dim);font-size:12px}
+nav{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:#0e1013}
+nav button{background:none;border:0;color:var(--dim);padding:10px 14px;cursor:pointer;font:inherit;border-bottom:2px solid transparent}
+nav button.on{color:var(--text);border-bottom-color:var(--accent)}
+nav button.lock{opacity:.6}
+main{padding:18px;max-width:1400px}
+section{display:none}section.on{display:block}
+h2{font-size:18px;margin:0 0 6px}h3{font-size:15px;margin:18px 0 8px}
+p.lead{color:var(--dim);margin:0 0 14px;max-width:900px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+input[type=text],input[type=number]{background:#0f1114;border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px;font:inherit}
+input[type=text]{width:100%}input[type=number]{width:110px}
+button.btn{background:var(--accent);color:#111;border:0;padding:8px 14px;border-radius:6px;font-weight:600;cursor:pointer}
+button.btn.sec{background:#2a2f35;color:var(--text)}
+button.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:340px 1fr;gap:14px;min-height:560px}
+#tree{overflow:auto;max-height:640px;font-size:13px}
+#tree div{cursor:pointer;padding:2px 4px;border-radius:4px;white-space:nowrap}
+#tree div:hover{background:#23272c}
+#tree .d::before{content:"▸ ";color:var(--dim)}#tree .d.open::before{content:"▾ "}
+#tree .f{color:#c9d1d9}#tree .sel{background:#2d3238}
+#tree .n{color:var(--dim);font-size:11px;margin-left:4px}
+pre{background:#0f1114;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;max-height:600px;font:12px/1.4 var(--mono);white-space:pre}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600;position:sticky;top:0;background:var(--panel);cursor:pointer}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:520px;overflow:auto}
+.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:#2a2f35;color:var(--dim)}
+.pill.warn{background:#4a3214;color:#f2b46b}.pill.ok{background:#173525;color:#7fd3a4}.pill.bad{background:#47201e;color:#f09a94}
+.muted{color:var(--dim)}.mono{font-family:var(--mono);font-size:12px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 18px}
+.fields label{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.fields label span small{display:block;color:var(--dim);font-size:11px}
+#job{font-size:13px;color:var(--dim);margin-top:8px}
+.guide h1{font-size:20px}.guide h2{font-size:17px;margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:4px}.guide h3{font-size:15px}
+.guide code{font-family:var(--mono);background:#0f1114;padding:1px 4px;border-radius:4px;font-size:12px}
+.guide table{margin:8px 0 14px}.guide p,.guide li{max-width:950px}
+.lockbox{border:1px dashed #5a4630;background:#1d1812}
+.tabs2{display:flex;gap:6px;margin-bottom:10px}.tabs2 button{background:#2a2f35;border:0;color:var(--dim);padding:6px 12px;border-radius:6px;cursor:pointer}.tabs2 button.on{background:var(--accent);color:#111}
+</style>
+</head>
+<body>
+<header><h1>DIVISION <span>TOOLKIT</span></h1><div id="status">starting…</div></header>
+<nav id="nav">
+  <button data-t="setup" class="on">Setup</button>
+  <button data-t="browse">Browse &amp; Extract</button>
+  <button data-t="gameplay">Gameplay Data</button>
+  <button data-t="realism">Realism Patch</button>
+  <button data-t="calc">Damage Calculator</button>
+  <button data-t="project">Project</button>
+  <button data-t="plugins">Plugins</button>
+  <button data-t="guide">Guide</button>
+  <button data-t="repack" class="lock">Repack 🔒</button>
+</nav>
+<main>
+
+<section id="setup" class="on">
+  <h2>Setup</h2>
+  <p class="lead">Point the toolkit at your Division install. It only reads the game folder; everything it makes goes to the output folder.</p>
+  <div class="card">
+    <label class="muted">Game folder (the one that contains <span class="mono">rogue</span>)</label>
+    <div class="row" style="margin-top:6px"><input type="text" id="gamePath" placeholder="D:\Games\SteamLibrary\steamapps\common\Tom Clancy's The Division"><button class="btn" id="loadBtn">Load</button></div>
+    <label class="muted" style="display:block;margin-top:12px">Output folder</label>
+    <div class="row" style="margin-top:6px"><input type="text" id="outPath"><button class="btn sec" id="outBtn">Set</button></div>
+    <div id="loadMsg" class="muted" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Check the archive</h3>
+    <p class="muted" style="margin:0 0 10px">Confirms every file in the index can be read. Run it after any game update.</p>
+    <div class="row"><button class="btn" id="verifyBtn">Quick check</button><button class="btn sec" id="verifyFullBtn">Check + unpack all gameplay configs</button></div>
+    <div id="verifyOut"></div>
+  </div>
+</section>
+
+<section id="browse">
+  <h2>Browse &amp; Extract</h2>
+  <p class="lead">All 1.2 million files in the game's archives. Click a folder to open it, a file to preview it. Gameplay settings live in <span class="mono">rogue/game system data</span>.</p>
+  <div class="card row">
+    <input type="text" id="searchBox" placeholder="Search paths (regular expression), e.g. juice/weapon/player_.*m4" style="flex:1">
+    <button class="btn sec" id="searchBtn">Search</button>
+    <button class="btn sec" id="saveSearch" title="Save this search in your project">☆</button>
+    <button class="btn" id="extractSel" disabled>Extract selected</button>
+    <button class="btn sec" id="extractGsd">Extract all gameplay configs</button>
+  </div>
+  <div class="grid2">
+    <div class="card" id="tree"></div>
+    <div class="card"><div id="preview" class="muted">Select a file.</div></div>
+  </div>
+  <div id="job"></div>
+</section>
+
+<section id="gameplay">
+  <h2>Gameplay Data</h2>
+  <p class="lead">Read live from your game files. These are the numbers behind the bullet-sponge feel.</p>
+  <div class="tabs2" id="gpTabs">
+    <button data-g="weapons" class="on">Weapons</button><button data-g="enemies">Enemies</button>
+    <button data-g="scaling">Gear-score scaling</button><button data-g="levels">Level gap</button>
+    <button data-g="survival">Survival</button><button data-g="formulas">Formulas</button>
+  </div>
+  <div class="card"><div id="gpBody" class="muted">Load the game folder first.</div></div>
+</section>
+
+<section id="realism">
+  <h2>Realism Patch</h2>
+  <p class="lead">Builds edited copies of the game's config files with these values, plus a change list and report. Nothing in the game folder is touched, and nothing is loaded into the game.</p>
+  <div class="card"><div class="fields" id="fields"></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="genBtn">Generate patch files</button><button class="btn sec" id="resetBtn">Reset to defaults</button></div>
+    <div id="genOut"></div>
+  </div>
+</section>
+
+<section id="calc">
+  <h2>Damage Calculator</h2>
+  <p class="lead">Hits to kill with the Realism Patch values, using each gun's listed damage (average of min and max). Change the values on the Realism Patch tab and this updates.</p>
+  <div class="card row">
+    <label>Target armor % <input type="number" id="calcArmor" value="0" min="0" max="90"></label>
+    <label class="row"><input type="checkbox" id="calcAll"> include tier/variant weapons</label>
+    <span class="muted" id="calcNote"></span>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Your guns vs. enemies</h3><div class="scroll" id="calcPlayer"></div></div>
+  <div class="card"><h3 style="margin-top:0">Enemy guns vs. you</h3><div class="scroll" id="calcNpc"></div></div>
+</section>
+
+<style>
+#project input,#project select{background:#0f1114;border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px;font:inherit}
+#project a.btn{display:inline-block;background:#2a2f35;color:var(--text);padding:7px 13px;border-radius:6px;font-weight:600;white-space:nowrap}
+</style>
+<section id="project">
+  <h2>Project</h2>
+  <div class="card">
+    <div class="row"><input id="prName" style="flex:1;font-size:15px;font-weight:600" placeholder="Project name"><button class="btn sec" id="prSave">Save name</button></div>
+    <textarea id="prDesc" rows="2" placeholder="What is this project about? (shown to people you share it with)" style="width:100%;margin-top:8px;background:#0f1114;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit"></textarea>
+    <div class="row" style="margin-top:8px"><select id="prList" style="flex:1"></select><button class="btn sec" id="prOpen">Open</button><button class="btn sec" id="prNew">New…</button><button class="btn sec" id="prImp">Import…</button><a class="btn sec" id="prExp" href="/api/project/export" style="text-decoration:none">Export / share</a><input type="file" id="prFile" accept=".dtproject,.json" style="display:none"></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">A project keeps your pinned files, saved searches, map tiles, notes, recipes and Format Lab templates. It stores only names and your notes, never game files, so it is safe to share. Use ☆ in any tool to add things.</p>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Pinned files</h3><div id="prPins"></div></div>
+  <div class="card"><h3 style="margin-top:0">Map tiles</h3><div id="prTiles"></div></div>
+  <div class="card"><h3 style="margin-top:0">Saved searches</h3><div id="prSearches"></div></div>
+  <div class="card"><h3 style="margin-top:0">Recipes &amp; templates</h3><div id="prNamed"></div></div>
+</section>
+
+<section id="plugins">
+  <h2>Plugins</h2>
+  <div class="card"><p class="muted" style="margin:0">Plugins add tools and features. Built-in ones come with the toolkit; your own go in the plugins folder below. A plugin's code only runs after you enable it, and plugins you add start disabled. Only enable plugins whose source you trust: they run with the same rights as the toolkit.</p>
+    <p class="muted mono" id="plFolders" style="font-size:12px;margin:8px 0 0"></p></div>
+  <div class="card" style="display:flex;gap:12px;align-items:center"><div style="flex:1"><b>Mod Workshop</b><br><span class="muted">Make your own plugins, edit any plugin's code, try its routes, browse the API and the game data map, keep an ideas board, import and export plugins.</span></div><button class="btn" id="openWs">Open Mod Workshop</button></div>
+  <div id="plList"></div>
+  <div class="card guide" id="plDoc"></div>
+</section>
+
+<section id="guide"><div class="card guide" id="guideBody">Loading guide…</div></section>
+
+<section id="repack">
+  <h2>Repack 🔒</h2>
+  <div class="card lockbox">
+    <p><b>Locked on purpose.</b> Repacking writes edited files back into the game's archives so the game loads them. For The Division (2016) that would mean loading them into an always-online game with a PvP Dark Zone: a ban risk for you, and cheating from everyone else's point of view. In an online game the server also usually decides health and damage, so edits may not even apply.</p>
+    <p>This tab opens when one of these happens: Ubisoft shuts down the servers or releases an offline mode, or Ubisoft allows modding. The archive format is already decoded (see the Guide), so the repacker is a short job at that point.</p>
+    <p class="muted">Until then: study, extract, design, and test ideas in a separate prototype.</p>
+  </div>
+</section>
+</main>
+
+<script src="/static/common.js"></script>
+<script>
+function fmt(n,d=0){return n==null?'<span class="muted">–</span>':Number(n).toLocaleString(undefined,{maximumFractionDigits:d})}
+
+// tabs
+$$('#nav button').forEach(b=>b.onclick=()=>{$$('#nav button').forEach(x=>x.classList.toggle('on',x===b));$$('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='gameplay'||b.dataset.t==='calc')loadGameplay();if(b.dataset.t==='guide')loadGuide();if(b.dataset.t==='project')loadProject();if(b.dataset.t==='plugins')loadPlugins();if(b.dataset.t==='browse'&&!$('#tree').childElementCount)openDir($('#tree'),'')});
+
+let ST={};
+async function status(){ST=await api('/api/status');$('#status').textContent=ST.loaded?`v${ST.version} · ${ST.files.toLocaleString()} files · ${ST.packages} packages · TOC v${ST.toc_version}`:`v${ST.version} · no game loaded`;if(!$('#gamePath').value)$('#gamePath').value=ST.game||ST.suggested||'';$('#outPath').value=ST.out;$('#loadMsg').innerHTML=ST.loaded?`<span class="pill ok">loaded</span> ${esc(ST.game)}`:'<span class="pill warn">not loaded</span>'}
+$('#loadBtn').onclick=async()=>{$('#loadMsg').textContent='Reading the archive index…';try{await api('/api/game',{path:$('#gamePath').value});GP=null;$('#tree').innerHTML='';await status()}catch(e){$('#loadMsg').innerHTML='<span class="pill bad">error</span> '+esc(e.message)}};
+$('#outBtn').onclick=async()=>{await api('/api/out',{path:$('#outPath').value});status()};
+
+// jobs
+async function runJob(start,el,render){el.innerHTML='<p class="muted">Working…</p>';try{await start()}catch(e){el.innerHTML='<p><span class="pill bad">error</span> '+esc(e.message)+'</p>';return}
+ const tick=async()=>{const j=await api('/api/job');if(j.running){el.innerHTML='<p class="muted">'+esc(j.message)+'…</p>';setTimeout(tick,700)}else if(j.error){el.innerHTML='<p><span class="pill bad">error</span> '+esc(j.error)+'</p>'}else el.innerHTML=render(j.result)};tick()}
+function verifyView(r){const probs=Object.entries(r.problems);return `<table style="margin-top:12px">${Object.entries(r.counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`).join('')}${r.decoded||r.decode_failed?`<tr><td>config files unpacked OK</td><td class="n">${fmt(r.decoded)}</td></tr><tr><td>unpack failures</td><td class="n">${fmt(r.decode_failed)}</td></tr>`:''}</table><p>${probs.length?probs.map(([k,v])=>`<span class="pill bad">problem</span> ${esc(k)}: ${fmt(v.count)} files, e.g. <span class="mono">${esc(v.examples[0])}</span>`).join('<br>'):'<span class="pill ok">no problems found</span>'}</p>`}
+$('#verifyBtn').onclick=()=>runJob(()=>api('/api/verify',{}),$('#verifyOut'),verifyView);
+$('#verifyFullBtn').onclick=()=>runJob(()=>api('/api/verify',{decode:'game system data'}),$('#verifyOut'),verifyView);
+
+// browse
+const selected=new Set();
+async function openDir(el,prefix){const d=await api('/api/tree?prefix='+encodeURIComponent(prefix));const box=document.createElement('div');box.style.paddingLeft=prefix?'14px':'0';
+ d.dirs.forEach(x=>{const n=document.createElement('div');n.className='d';n.innerHTML=esc(x.name)+`<span class="n">${x.count.toLocaleString()}</span>`;const kid=document.createElement('div');kid.style.display='none';n.onclick=async ev=>{ev.stopPropagation();if(ev.ctrlKey){toggleSel(n,prefix+x.name+'/');return}if(!kid.dataset.l){kid.dataset.l=1;await openDir(kid,prefix+x.name+'/')}const o=kid.style.display==='none';kid.style.display=o?'block':'none';n.classList.toggle('open',o)};box.append(n,kid)});
+ d.files.forEach(f=>{const n=document.createElement('div');n.className='f';n.textContent=f;n.onclick=ev=>{ev.stopPropagation();if(ev.ctrlKey)toggleSel(n,prefix+f);else preview(prefix+f)};box.append(n)});
+ if(d.more_files){const m=document.createElement('div');m.className='muted';m.textContent=`…and ${d.more_files} more files (use search)`;box.append(m)}el.append(box)}
+function toggleSel(n,p){selected.has(p)?selected.delete(p):selected.add(p);n.classList.toggle('sel');$('#extractSel').disabled=!selected.size;$('#extractSel').textContent=`Extract selected (${selected.size})`}
+async function preview(p){$('#preview').innerHTML='<p class="muted">Loading…</p>';try{const r=await api('/api/file?path='+encodeURIComponent(p));
+ $('#preview').innerHTML=`<div class="row" style="justify-content:space-between"><span class="mono">${esc(r.path)}</span><span class="muted">${fmt(r.size)} bytes · package ${r.package}</span></div><div class="row" style="margin:8px 0"><button class="btn sec" id="exOne">Extract this file</button>${r.texture?'<button class="btn sec" id="toTex">Open in Texture Viewer</button>':''}${/\.(wem|bnk)$/.test(r.path)?'<button class="btn sec" id="toAud">Open in Audio Browser</button>':''}<span class="muted">Ctrl+click files or folders in the tree to select several.</span></div>`+(r.text!=null?`<pre>${esc(r.text)}</pre>${r.truncated?'<p class="muted">Preview cut at 200 KB.</p>':''}`:r.hex?`<p class="muted">Binary file. First 512 bytes:</p><pre>${esc(r.hex)}</pre>`:`<p class="muted">${esc(r.note)}</p>`);
+ $('#exOne').onclick=()=>runJob(()=>api('/api/extract',{paths:[p]}),$('#job'),exView);pluginArea(p,r);if($('#toTex'))$('#toTex').onclick=()=>DT.send('textures',{kind:'open',name:p});if($('#toAud'))$('#toAud').onclick=()=>DT.send('audio',{kind:'files',names:[p]})}catch(e){$('#preview').innerHTML='<span class="pill bad">error</span> '+esc(e.message)}}
+function exView(r){return `<span class="pill ok">done</span> Extracted ${fmt(r.extracted)} files to <span class="mono">${esc(r.out)}</span>${Object.entries(r.skipped).map(([k,v])=>` · skipped ${v}: ${esc(k)}`).join('')}${r.failed_count?` · <span class="pill bad">${r.failed_count} failed</span>`:''}`}
+$('#extractSel').onclick=()=>runJob(()=>api('/api/extract',{paths:[...selected]}),$('#job'),exView);
+$('#extractGsd').onclick=()=>runJob(()=>api('/api/extract',{pattern:'^rogue/game system data/'}),$('#job'),exView);
+$('#searchBtn').onclick=async()=>{const q=$('#searchBox').value;if(!q)return;const r=await api('/api/search?q='+encodeURIComponent(q));const t=$('#tree');t.innerHTML=`<div class="muted">${r.total.toLocaleString()} matches${r.total>r.results.length?' (first '+r.results.length+')':''} · <a href="#" id="clr" style="color:var(--accent)">back to folders</a></div>`;r.results.forEach(p=>{const n=document.createElement('div');n.className='f';n.textContent=p;n.onclick=ev=>ev.ctrlKey?toggleSel(n,p):preview(p);t.append(n)});$('#clr').onclick=e=>{e.preventDefault();t.innerHTML='';openDir(t,'')}};
+$('#saveSearch').onclick=()=>{const q=$('#searchBox').value.trim();if(q)DT.addToProject('searches',{tool:'toolkit',query:q});else DT.toast('Type a search first',true)};
+$('#searchBox').onkeydown=e=>{if(e.key==='Enter')$('#searchBtn').click()};
+
+// gameplay
+let GP=null,gpView='weapons';
+async function loadGameplay(){if(GP||!ST.loaded){if(!ST.loaded)$('#gpBody').textContent='Load the game folder on the Setup tab first.';renderGP();renderCalc();return}$('#gpBody').textContent='Reading gameplay files…';try{GP=await api('/api/gameplay')}catch(e){$('#gpBody').textContent=e.message;return}renderGP();renderCalc()}
+$$('#gpTabs button').forEach(b=>b.onclick=()=>{$$('#gpTabs button').forEach(x=>x.classList.toggle('on',x===b));gpView=b.dataset.g;renderGP()});
+function sortable(id){const t=document.getElementById(id);if(!t)return;t.querySelectorAll('th').forEach((th,i)=>th.onclick=()=>{const rows=[...t.tBodies[0].rows];const dir=th.dataset.d=th.dataset.d==='a'?'d':'a';rows.sort((a,b)=>{const x=a.cells[i].dataset.v??a.cells[i].textContent,y=b.cells[i].dataset.v??b.cells[i].textContent;const nx=parseFloat(x),ny=parseFloat(y);const c=!isNaN(nx)&&!isNaN(ny)?nx-ny:String(x).localeCompare(y);return dir==='a'?c:-c});rows.forEach(r=>t.tBodies[0].append(r))})}
+function td(v,d=0){return `<td class="n" data-v="${v??''}">${fmt(v,d)}</td>`}
+function renderGP(){if(!GP)return;const b=$('#gpBody');let h='';
+ const miss=(n)=>n?`<p class="muted">${n} files in this group live in packages that could not be read here.</p>`:'';
+ if(gpView==='weapons'){const w=GP.weapons.filter(x=>x.side==='player');h=`<p class="muted">${w.length} player weapons. Damage is the gun's listed base number before gear, talents and stats. <span class="pill warn">partial</span> means a parent file was missing, so some values may be inherited and not shown.</p><div class="scroll"><table id="tw"><thead><tr><th>Weapon</th><th class="n">Dmg min</th><th class="n">Dmg max</th><th class="n">RPM</th><th class="n">Mag</th><th class="n">Reload s</th><th class="n">Range m</th><th class="n">Head ×</th></tr></thead><tbody>${w.map(x=>`<tr><td>${esc(x.id.replace('player_weapon_',''))} ${x.complete?'':'<span class="pill warn">partial</span>'}</td>${td(x.myDamageMin)}${td(x.myDamageMax)}${td(x.myRPM)}${td(x.myClipSize)}${td(x.myReloadTimeMS?x.myReloadTimeMS/1000:null,2)}${td(x.myRangeOptimal)}${td(x.myDamageMultiplierHead,2)}</tr>`).join('')}</tbody></table></div>`}
+ if(gpView==='enemies'){const e=GP.enemies;h=`<p class="muted">${e.length} enemy types. Base health and armor before gear-score scaling. Category is how the Realism Patch treats them.</p><div class="scroll"><table id="te"><thead><tr><th>Enemy</th><th>Category</th><th class="n">Health</th><th class="n">Armor</th><th class="n">Special armor</th><th>Tags</th></tr></thead><tbody>${e.map(x=>`<tr><td>${esc(x.id.replace('_progression',''))}</td><td><span class="pill">${x.category}</span></td>${td(x.health)}${td(x.armor)}${td(x.special_armor)}<td class="muted">${esc(x.tags.join(', '))}</td></tr>`).join('')}</tbody></table></div>${miss(GP.missing_files.length)}`}
+ if(gpView==='scaling'){h=`<p class="muted">Gear-score brackets. From GS 182 up, enemy health is multiplied by tens of thousands and armor divisors climb: the main source of the bullet-sponge feel.</p><table id="ts"><thead><tr><th>Bracket</th><th class="n">Min</th><th class="n">Max</th><th class="n">NPC level</th><th class="n">Health ×</th><th class="n">Armor divisor</th></tr></thead><tbody>${GP.brackets.map(x=>`<tr><td>${esc(x.name)}</td>${td(x.min)}${td(x.max)}${td(x.npc_level)}${td(x.health_scaling)}${td(x.armor_divisor)}</tr>`).join('')}</tbody></table>`}
+ if(gpView==='levels'){h=`<p class="muted">Damage multipliers by level difference. EvP = enemy hitting player.</p><table><thead><tr><th>Name</th><th class="n">Level diff</th><th class="n">PvE ×</th><th class="n">EvP ×</th><th class="n">PvP ×</th></tr></thead><tbody>${GP.level_balancing.map(x=>`<tr><td>${esc(x.name)}</td>${td(x.level_dif)}${td(x.pve,3)}${td(x.evp,3)}${td(x.pvp,2)}</tr>`).join('')}</tbody></table>`}
+ if(gpView==='survival'){h=`<p class="muted">Rates used by the Survival DLC. The base game never switches this system on.</p><table style="max-width:420px"><tbody>${Object.entries(GP.survival).map(([k,v])=>`<tr><td>${esc(k)}</td>${td(v,3)}</tr>`).join('')}</tbody></table>`}
+ if(gpView==='formulas'){h=`<p class="muted">How the game calculates health, damage and armor, quoted from the attribute dictionaries.</p>${GP.formulas.map(f=>`<div style="margin-bottom:12px"><b>${esc(f.attribute)}</b> <span class="muted">(${esc(f.file)})</span><pre>${esc(f.formula??'(file not readable here)')}</pre>${f.specializations.map(s=>`<div class="muted mono" style="margin-left:12px">${esc(s.name)} — if ${esc(s.condition)} → ${esc(s.formula)}</div>`).join('')}</div>`).join('')}`}
+ b.innerHTML=h;['tw','te','ts'].forEach(sortable)}
+
+// realism
+const FIELDS=[['bracket_health_scaling','Gear-score health multiplier','1 · every bracket'],['armor_divisor','Armor divisor','2 · every bracket'],['level_gap_damage','Level-gap damage ×','3 · enemy vs. you'],['coop_health_scaling','Co-op health scaling ×','4 · single player'],['flat_weapon_damage','Guns do listed damage','5 · removes stat scaling'],['player_health','Player health','6'],['enemy_health_regular','Enemy health: regular','7'],['enemy_health_heavy','Enemy health: heavy / elite','7'],['enemy_health_named','Enemy health: named / boss','7'],['enemy_armor','Enemy armor','8'],['armor_cap','Armor cap (0-1)','8 · max share blocked'],['headshot_multiplier','Headshot multiplier','9 · player guns'],['npc_damage_multiplier','Enemy gun damage ×','10'],['health_segments','Health segments','11'],['cover_regen','Health regen in cover','11 · 0 = off']];
+let DEF={};
+async function initFields(){DEF=await api('/api/realism/defaults');const saved=JSON.parse(localStorage.getItem('realism')||'null')||{};$('#fields').innerHTML=FIELDS.map(([k,l,s])=>`<label><span>${l}<small>${s}</small></span>${typeof DEF[k]==='boolean'?`<input type="checkbox" data-k="${k}" ${(saved[k]??DEF[k])?'checked':''}>`:`<input type="number" step="any" data-k="${k}" value="${saved[k]??DEF[k]}">`}</label>`).join('');$$('#fields input').forEach(i=>i.oninput=()=>{save();renderCalc()})}
+function values(){const v={};$$('#fields input').forEach(i=>v[i.dataset.k]=i.type==='checkbox'?i.checked:parseFloat(i.value));return v}
+function save(){try{localStorage.setItem('realism',JSON.stringify(values()))}catch(e){}}
+$('#resetBtn').onclick=()=>{try{localStorage.removeItem('realism')}catch(e){}initFields().then(renderCalc)};
+$('#genBtn').onclick=()=>runJob(()=>api('/api/realism/generate',{values:values()}),$('#genOut'),r=>`<p><span class="pill ok">done</span> ${r.lines} lines changed in ${r.files} files → <span class="mono">${esc(r.out)}</span></p><table style="max-width:520px">${Object.entries(r.by_change).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('')}</table>${r.notes.length?'<h3>Notes</h3><ul>'+r.notes.map(n=>`<li class="muted">${esc(n)}</li>`).join('')+'</ul>':''}<p class="muted">See REPORT.md and changes.csv in that folder.</p>`);
+
+// calculator
+function renderCalc(){if(!GP){$('#calcPlayer').innerHTML='<p class="muted">Load the game folder first.</p>';return}const v=values(),arm=Math.min(.9,($('#calcArmor').value||0)/100),all=$('#calcAll').checked;
+ const avg=x=>x.myDamageMin!=null&&x.myDamageMax!=null?(x.myDamageMin+x.myDamageMax)/2:(x.myDamageMax??x.myDamageMin);
+ const hits=(hp,d)=>d>0?Math.ceil(hp/d):null, ttk=(h,rpm)=>h&&rpm?((h-1)*60/rpm):null;
+ const tier=/_t\d$|_exotic|_v\d|_\d+$|hunter|_burst/i;
+ const known=x=>x.myDamageMin!=null&&x.myDamageMax!=null;let pw=GP.weapons.filter(x=>x.side==='player'&&known(x));const hidden=GP.weapons.filter(x=>x.side==='player'&&!known(x)).length;if(!all)pw=pw.filter(x=>!tier.test(x.id));
+ const hs=v.headshot_multiplier||1;
+ $('#calcNote').textContent=`Headshot × ${hs} · armor ${Math.round(arm*100)}%`+(hidden?` · ${hidden} guns hidden because their damage values could not be fully read`:'');
+ $('#calcPlayer').innerHTML=`<table id="tc1"><thead><tr><th>Weapon</th><th class="n">Avg dmg</th><th class="n">RPM</th><th class="n">Regular (${v.enemy_health_regular})</th><th class="n">TTK s</th><th class="n">Heavy (${v.enemy_health_heavy})</th><th class="n">Named (${v.enemy_health_named})</th><th class="n">Headshots to kill regular</th></tr></thead><tbody>${pw.map(x=>{const d=avg(x)*(1-arm),h=hits(v.enemy_health_regular,d);return `<tr><td>${esc(x.id.replace('player_weapon_',''))}</td>${td(avg(x))}${td(x.myRPM)}${td(h)}${td(ttk(h,x.myRPM),2)}${td(hits(v.enemy_health_heavy,d))}${td(hits(v.enemy_health_named,d))}${td(hits(v.enemy_health_regular,avg(x)*hs*(1-arm)))}</tr>`}).join('')}</tbody></table>`;
+ const nw=GP.weapons.filter(x=>x.side==='npc'&&known(x));const m=v.npc_damage_multiplier||1;
+ $('#calcNpc').innerHTML=`<table id="tc2"><thead><tr><th>Enemy weapon</th><th class="n">Avg dmg (× ${m})</th><th class="n">RPM</th><th class="n">Hits to kill you (${v.player_health})</th><th class="n">TTK s</th></tr></thead><tbody>${nw.map(x=>{const d=avg(x)*m*(1-arm),h=hits(v.player_health,d);return `<tr><td>${esc(x.id.replace('npc_weapon_',''))}</td>${td(avg(x)*m,1)}${td(x.myRPM)}${td(h)}${td(ttk(h,x.myRPM),2)}</tr>`}).join('')}</tbody></table>`;
+ sortable('tc1');sortable('tc2')}
+$('#calcArmor').oninput=renderCalc;$('#calcAll').onchange=renderCalc;
+
+// guide (tiny markdown renderer)
+let guideDone=false;
+async function loadGuide(){if(guideDone)return;const md=await api('/api/guide');$('#guideBody').innerHTML=mdToHtml(md);guideDone=true}
+function inl(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g,'<a href="$2" target="_blank" style="color:var(--accent)">$1</a>')}
+function mdToHtml(md){const L=md.split(/\r?\n/);let o='',i=0;while(i<L.length){let l=L[i];
+ if(/^```/.test(l)){let b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+=`<pre>${esc(b.join('\n'))}</pre>`;continue}
+ let m=l.match(/^(#{1,3}) (.*)/);if(m){o+=`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`;i++;continue}
+ if(/^\|/.test(l)){let rows=[];while(i<L.length&&/^\|/.test(L[i]))rows.push(L[i++]);const cells=r=>r.replace(/^\||\|$/g,'').split('|').map(c=>c.trim());o+='<table><thead><tr>'+cells(rows[0]).map(c=>`<th>${inl(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(2).map(r=>'<tr>'+cells(r).map(c=>`<td>${inl(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';continue}
+ if(/^\s*[-*] /.test(l)){o+='<ul>';while(i<L.length&&/^\s*[-*] /.test(L[i]))o+=`<li>${inl(L[i++].replace(/^\s*[-*] /,''))}</li>`;o+='</ul>';continue}
+ if(/^\d+\. /.test(l)){o+='<ol>';while(i<L.length&&/^\d+\. /.test(L[i]))o+=`<li>${inl(L[i++].replace(/^\d+\. /,''))}</li>`;o+='</ol>';continue}
+ if(!l.trim()){i++;continue}let p=[];while(i<L.length&&L[i].trim()&&!/^(#|\||```|\s*[-*] |\d+\. )/.test(L[i]))p.push(L[i++]);o+=`<p>${inl(p.join(' '))}</p>`}return o}
+
+status().then(initFields);
+
+// ---- companion apps: app bar + inbox ----
+function showTab(t){const b=$$('#nav button').find(x=>x.dataset.t===t);if(b)b.click()}
+function showList(names,label){showTab('browse');const t=$('#tree');t.innerHTML=`<div class="muted">${names.length.toLocaleString()} files ${esc(label)} · <a href="#" id="clr" style="color:var(--accent)">back to folders</a></div>`;
+ names.slice(0,3000).forEach(p=>{const n=document.createElement('div');n.className='f';n.textContent=p;n.onclick=ev=>ev.ctrlKey?toggleSel(n,p):preview(p);t.append(n)});
+ $('#clr').onclick=e=>{e.preventDefault();t.innerHTML='';openDir(t,'')}}
+DT.handlers.actions=m=>{const a=[];
+ if(m.kind==='files'){const arch=m.archive||'main';
+  a.push(['Extract all',()=>{showTab('browse');DT.drawer.classList.remove('open');runJob(()=>api('/api/extract',{archive:arch,paths:m.names||[]}),$('#job'),exView)},true]);
+  if(arch==='main')a.push(['Show in Browse',()=>{showList(m.names||[],'from '+DT.title(m.from));DT.drawer.classList.remove('open')}])}
+ if(m.kind==='search')a.push(['Search in Browse',()=>{showTab('browse');$('#searchBox').value=m.query;$('#searchBtn').click();DT.drawer.classList.remove('open')},true]);
+ if(m.kind==='open')a.push(['Open in Browse',()=>{showTab('browse');preview(m.name);DT.drawer.classList.remove('open')},true]);
+ return a};
+
+// ---- plugins in Browse ----
+function pluginArea(p,r){const box=document.createElement('div');box.className='row';box.style.margin='4px 0 8px';
+ const pin=document.createElement('button');pin.className='btn sec';pin.textContent='☆ Add to project';pin.onclick=()=>DT.addToProject('pins',{tool:'toolkit',archive:'main',name:p});box.append(pin);
+ (r.plugin_actions||[]).forEach(a=>{const b=document.createElement('button');b.className='btn sec';b.textContent=a.title;b.title='Plugin: '+a.plugin;
+  b.onclick=async()=>{try{const res=await api('/api/pluginmgr/action',{index:a.index,names:selected.has(p)?[...selected]:[p],archive:'main'});
+   if(res&&res.open_url)DT.openPage('plugin-'+a.plugin,res.open_url);else if(res&&res.message)DT.toast(res.message);}catch(e){DT.toast(e.message,true)}};box.append(b)});
+ (r.plugin_views||[]).forEach(v=>{const b=document.createElement('button');b.className='btn sec';b.textContent='▸ '+v.title;b.title='Plugin: '+v.plugin;
+  b.onclick=async()=>{const out=$('#pvOut');out.innerHTML='<p class="muted">Loading…</p>';try{const x=await api('/api/pluginmgr/view?'+new URLSearchParams({index:v.index,name:p}));
+   out.innerHTML=x.html?x.html:x.table?`<table><tr>${x.table.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${x.table.rows.slice(0,2000).map(rw=>`<tr>${rw.map(c=>`<td class="mono">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:`<pre>${esc(x.text||JSON.stringify(x,null,1))}</pre>`}catch(e){out.innerHTML=`<p class="muted">${esc(e.message)}</p>`}};box.append(b)});
+ const prev=$('#preview');prev.insertBefore(box,prev.children[2]||null);const out=document.createElement('div');out.id='pvOut';prev.insertBefore(out,box.nextSibling);}
+
+// ---- project ----
+const TOOLNAME={toolkit:'Toolkit',textures:'Texture Viewer',audio:'Audio Browser',maps:'Map Reader',config:'Config Explorer'};
+async function loadProject(){const pr=await api('/api/project'),list=await api('/api/project/list');
+ $('#prName').value=pr.name;$('#prDesc').value=pr.description||'';
+ $('#prList').innerHTML=list.map(x=>`<option value="${esc(x.path)}" ${x.current?'selected':''}>${esc(x.name)} (${x.pins} pins${x.updated?', '+esc(x.updated):''})</option>`).join('');
+ const note=k=>pr.notes[k]||'';
+ $('#prPins').innerHTML=pr.pins.length?`<table>${pr.pins.map((x,i)=>`<tr><td style="width:120px" class="muted">${esc(TOOLNAME[x.tool]||x.tool)}</td><td><span class="mono" style="font-size:12px">${esc(x.name)}</span>${x.label?`<br><span class="muted">${esc(x.label)}</span>`:''}<br><textarea data-k="${esc(x.name)}" rows="1" placeholder="note…" style="width:100%;margin-top:4px;background:#0f1114;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:12px inherit">${esc(note(x.name))}</textarea></td><td style="white-space:nowrap"><button class="btn sec" data-open="${i}">Open</button> <button class="btn sec" data-rm="pins:${i}">✕</button></td></tr>`).join('')}</table>`:'<p class="muted">Nothing pinned yet. Use ☆ Add to project in Browse, the Texture Viewer, the Audio Browser, the Map Reader or Config Explorer.</p>';
+ $('#prTiles').innerHTML=pr.tiles.length?pr.tiles.map((x,i)=>`<div class="row" style="margin:4px 0"><span class="mono" style="flex:1">${esc(x.world)} / ${esc(x.tile)}${x.label?' - '+esc(x.label):''}</span><button class="btn sec" data-tile="${i}">Open in Map Reader</button><button class="btn sec" data-rm="tiles:${i}">✕</button></div>`).join(''):'<p class="muted">No map tiles yet (☆ in the Map Reader).</p>';
+ $('#prSearches').innerHTML=pr.searches.length?pr.searches.map((x,i)=>`<div class="row" style="margin:4px 0"><span style="width:120px" class="muted">${esc(TOOLNAME[x.tool]||x.tool)}</span><span class="mono" style="flex:1">${esc(x.query)}</span><button class="btn sec" data-run="${i}">Run</button><button class="btn sec" data-rm="searches:${i}">✕</button></div>`).join(''):'<p class="muted">No saved searches yet.</p>';
+ const rc=Object.keys(pr.recipes||{}),tp=Object.keys(pr.templates||{}),lk=Object.keys(pr.looks||{});
+ $('#prNamed').innerHTML=`<p>Recipes: ${rc.length?rc.map(esc).join(', '):'<span class="muted">none</span>'} · Templates: ${tp.length?tp.map(esc).join(', '):'<span class="muted">none</span>'} · Looks: ${lk.length?lk.map(esc).join(', '):'<span class="muted">none</span>'}</p><p class="muted" style="font-size:12px">Made in the Recipes and Format Lab plugins, and the Model Viewer's Characters tab.</p>`;
+ $$('#prPins textarea').forEach(t=>t.onchange=()=>api('/api/project/note',{key:t.dataset.k,text:t.value}).then(()=>DT.toast('Note saved')));
+ $$('[data-rm]').forEach(b=>b.onclick=async()=>{const[k,i]=b.dataset.rm.split(':');await api('/api/project/remove',{kind:k,index:+i});loadProject()});
+ $$('[data-open]').forEach(b=>b.onclick=()=>{const x=pr.pins[+b.dataset.open];
+  if(x.tool==='textures')DT.send('textures',{kind:'open',name:x.name});else if(x.tool==='audio')DT.send('audio',{kind:'files',names:[x.name]});
+  else if(x.tool==='maps')DT.send('maps',{kind:'open',name:x.archive.replace('streaming:','')+'|'+x.name});
+  else if(x.tool==='config')DT.openPage('plugin-config-explorer','/plugins/config-explorer/?file='+encodeURIComponent(x.name.replace('rogue/game system data/','')));
+  else{showTab('browse');preview(x.name)}});
+ $$('[data-tile]').forEach(b=>b.onclick=()=>{const x=pr.tiles[+b.dataset.tile];DT.send('maps',{kind:'open',name:x.world+'/'+x.tile})});
+ $$('[data-run]').forEach(b=>b.onclick=()=>{const x=pr.searches[+b.dataset.run];if(x.tool==='toolkit'){showTab('browse');$('#searchBox').value=x.query;$('#searchBtn').click()}else DT.send(x.tool,{kind:'search',query:x.query})});
+}
+$('#openWs').onclick=()=>DT.openPage('workshop','/workshop');
+$('#prSave').onclick=async()=>{await api('/api/project/meta',{name:$('#prName').value,description:$('#prDesc').value});DT.toast('Saved');loadProject()};
+$('#prDesc').onchange=()=>api('/api/project/meta',{description:$('#prDesc').value});
+$('#prOpen').onclick=async()=>{await api('/api/project/open',{path:$('#prList').value});loadProject();DT.toast('Project opened')};
+$('#prNew').onclick=async()=>{const n=prompt('Name of the new project:','My research');if(!n)return;await api('/api/project/new',{name:n});loadProject()};
+$('#prImp').onclick=()=>$('#prFile').click();
+$('#prFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await api('/api/project/import',{data:JSON.parse(await f.text())});DT.toast('Project imported and opened');loadProject()}catch(x){DT.toast('Could not import: '+x.message,true)}e.target.value=''};
+
+// ---- plugin manager ----
+async function loadPlugins(){const r=await api('/api/pluginmgr/list');
+ $('#plFolders').innerHTML='Plugin folders: '+r.folders.map(esc).join(' · ');
+ $('#plList').innerHTML=r.plugins.map(x=>`<div class="card"><div class="row"><b style="font-size:15px">${esc(x.name)}</b><span class="muted">${esc(x.version)}${x.author?' · '+esc(x.author):''}</span>${x.overrides?'<span class="pill warn">your copy</span>':x.builtin?'<span class="pill">built-in</span>':'<span class="pill warn">added by you</span>'}
+  <span class="pill ${x.status==='on'?'ok':x.status==='error'?'bad':''}">${x.status==='on'?'on':x.status==='error'?'error':'off'}</span><span style="margin-left:auto"></span>
+  ${x.page?`<button class="btn sec" data-page="${esc(x.id)}">Open</button>`:''}<button class="btn sec" data-ws="${esc(x.id)}" data-which="${x.builtin?'builtin':'copy'}">${x.builtin?'View code':'Edit'}</button><button class="btn ${x.enabled?'sec':''}" data-tog="${esc(x.id)}" data-on="${x.enabled?0:1}" data-warn="${esc(x.warning||(!x.builtin?'This plugin was added by you or downloaded. It runs with the same rights as the toolkit. Only enable it if you trust its source.':''))}">${x.enabled?'Disable':'Enable'}</button></div>
+  <p class="muted" style="margin:6px 0 0">${esc(x.description)}</p>${x.warning?`<p style="color:var(--warn);font-size:12px;margin:6px 0 0">⚠ ${esc(x.warning)}</p>`:''}${x.error?`<pre>${esc(x.error)}</pre>`:''}</div>`).join('');
+ $$('[data-tog]').forEach(b=>b.onclick=async()=>{const on=b.dataset.on==='1';if(on&&b.dataset.warn&&!confirm(b.dataset.warn+'\n\nEnable it?'))return;
+  const res=await api('/api/pluginmgr/enable',{id:b.dataset.tog,on});if(res.error)DT.toast(res.error,true);loadPlugins()});
+ $$('[data-page]').forEach(b=>b.onclick=()=>DT.openPage('plugin-'+b.dataset.page,'/plugins/'+b.dataset.page+'/'));
+ $$('[data-ws]').forEach(b=>b.onclick=()=>DT.openPage('workshop','/workshop#editor:'+b.dataset.ws+':'+b.dataset.which));
+ if(!$('#plDoc').innerHTML)$('#plDoc').innerHTML=mdToHtml(await api('/api/pluginsdoc'));}
+
+DT.mount('toolkit',$('header'),{needsGame:false});
+if(location.hash.length>1)showTab(location.hash.slice(1));
+</script>
+</body>
+</html>

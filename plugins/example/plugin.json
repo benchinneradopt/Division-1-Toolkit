@@ -1,0 +1,17 @@
+{
+  "id": "example",
+  "name": "Example plugin (copy me)",
+  "version": "1.0",
+  "author": "Division Toolkit",
+  "description": "A tiny plugin to copy when making your own: a 'Linked files' preview in Browse, a 'Count lines' button for configs, a button added to the Texture Viewer, and a small page.",
+  "page": "index.html",
+  "default_enabled": false,
+  "inject": {
+    "textures": "textures.js"
+  },
+  "tool": {
+    "title": "Example add-on",
+    "glyph": "◇",
+    "description": "A template to copy when making your own"
+  }
+}

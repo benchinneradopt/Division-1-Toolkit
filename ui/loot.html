@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loot Explorer - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.lx{flex:1;display:grid;grid-template-columns:230px 360px 1fr;min-height:0}
+.lx>div{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.lx>div:last-child{border-right:0}
+.tabs2{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tabs2 button{flex:1;background:#1c2025;border:1px solid var(--line);color:#c3cad2;padding:6px;border-radius:4px;cursor:pointer;font-size:13px}
+.tabs2 button.on{border-color:var(--accent);color:#fff;background:#2a2219}
+.c{padding:8px 14px;cursor:pointer;border-left:3px solid transparent;font-size:13px;display:flex;justify-content:space-between}
+.c:hover{background:#1c2025}.c.on{background:#262b31;border-left-color:var(--accent)}
+.c small{color:var(--dim)}
+.chk{padding:8px 14px;font-size:12px;color:var(--dim);display:flex;gap:6px;align-items:center}
+.top{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.top input{flex:1}
+.it{padding:7px 14px;border-bottom:1px solid #1c2025;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:center}
+.it:hover{background:#1c2025}.it.on{background:#262b31}
+.it .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{color:var(--dim);font-size:11px;white-space:nowrap}
+.chip{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;background:#2a2d31;color:#c3cad2;margin-right:4px}
+.q-High-End{background:#3a2a14;color:#f2b35c}.q-Exotic{background:#3a1f1a;color:#f59b84}.q-Gear{background:#1d3a24;color:#8bd49f}
+.q-Superior{background:#2c2140;color:#c4a5f0}.q-Specialized{background:#17283d;color:#86b6ef}.q-Standard{background:#1e3320;color:#9fd39f}
+.q-Worn{background:#2a2d31;color:#a9b0b8}.ok{color:#7fd3a4}.dim{color:var(--dim)}
+.det{padding:16px 20px;max-width:980px}
+.det h2{margin:0 0 6px;font-size:20px}
+.det h3{margin:20px 0 6px;font-size:13px;letter-spacing:1.5px;color:var(--accent);text-transform:uppercase}
+.src{display:grid;grid-template-columns:minmax(160px,1.2fr) 1.4fr 110px 90px;gap:10px;padding:7px 10px;border-bottom:1px solid #1c2025;font-size:13px;align-items:center}
+.src:hover{background:#171a1e}
+.src .l b{display:block}.src .l small,.src small{color:var(--dim);font-size:12px}
+.src .pool{font:12px var(--mono)}
+.src.small{background:#141b16}
+.src a{color:var(--text);text-decoration:none;cursor:pointer}.src a:hover{color:var(--accent)}
+.best{background:#141b16;border:1px solid #2c5a40;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13px;line-height:1.55}
+.note{font-size:12px;color:var(--dim);line-height:1.55}
+.grp{border:1px solid var(--line);border-radius:8px;margin:10px 0;overflow:hidden}
+.grp>.h{background:#171a1e;padding:8px 12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grp>.h b{flex:1}
+.ent{padding:8px 12px;border-top:1px solid #1c2025;font-size:13px}
+.ent .names{margin-top:4px;line-height:1.8}
+.ent .names a{display:inline-block;background:#1c2025;border-radius:4px;padding:0 6px;margin:0 4px 0 0;color:#c3cad2;text-decoration:none;font-size:12px;cursor:pointer}
+.ent .names a:hover{color:#fff;background:#2a2219}
+.empty2{padding:40px 20px;color:var(--dim);text-align:center;line-height:1.6}
+.legend{font-size:12px;color:var(--dim);padding:8px 14px;line-height:1.55;border-top:1px solid var(--line)}
+details summary{cursor:pointer;color:var(--dim);font-size:12px;margin:8px 0}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>LOOT EXPLORER</span></h1><span class="status">where an item can drop, and what a mission, enemy or vendor can give</span></header>
+<div class="lx">
+  <div>
+    <div class="tabs2"><button data-t="items" class="on">Items</button><button data-t="sources">Sources</button></div>
+    <div id="cats"><div class="empty2">Reading the loot files…<br><small id="prog"></small></div></div>
+    <label class="chk"><input type="checkbox" id="onlyDrops" checked> Only items that drop</label>
+    <div class="legend">From the game's own loot tables. <b>Pool</b> is how many items share that roll: 1 of 4 is a good place to farm, 1 of 168 is the general pool. The game also weighs level and rarity, so these are places, not odds.</div>
+  </div>
+  <div>
+    <div class="top"><input type="search" id="q" placeholder="Search"></div>
+    <div id="list"></div>
+  </div>
+  <div><div class="det" id="det"><div class="empty2">Pick an item to see where it drops,<br>or switch to Sources to see what a mission, named enemy or vendor gives.</div></div></div>
+</div>
+<script src="/static/common.js"></script>
+<script>
+const KIND = {mission: 'Missions', boss: 'Named enemies', vendor: 'Vendors', cache: 'Caches and boxes', darkzone: 'Dark Zone',
+              assignment: 'Assignments', enemy: 'Enemies', other: 'Other'};
+const CATS = ['Weapons', 'Gear', 'Clothing', 'Emotes', 'Weapon skins', 'Backpack skins', 'Arm patches', 'Mods', 'Blueprints', 'Caches', 'Consumables', 'Other'];
+let TAB = 'items', ITEMS = null, SOURCES = null, CAT = 'Weapons', SEL = null;
+const qchip = q => `<span class="chip q-${esc(q.split(' ')[0])}">${esc(q)}</span>`;
+const pct = c => (c >= 100 ? '100' : (+c).toFixed(c < 10 ? 1 : 0)) + '%';
+
+async function load() {
+  let done = false;
+  const tick = async () => { if (done) return; try { const s = await api('/api/loot/status'); $('#prog').textContent = s.progress || ''; } catch (e) {} setTimeout(tick, 1500); };
+  tick();
+  try { ITEMS = (await api('/api/loot/items')).items; } finally { done = true; }
+  drawCats(); drawList();
+  const id = new URLSearchParams(location.search).get('item');
+  if (id) showItem(id);
+}
+function counts() {
+  const c = {}, only = $('#onlyDrops').checked;
+  if (TAB === 'items') ITEMS.forEach(i => { if (!only || i.sources) c[i.cat] = (c[i.cat] || 0) + 1; });
+  else SOURCES.forEach(s => c[s.kind] = (c[s.kind] || 0) + 1);
+  return c;
+}
+function drawCats() {
+  const c = counts(), keys = TAB === 'items' ? CATS : Object.keys(KIND);
+  if (!keys.includes(CAT) || !c[CAT]) CAT = keys.find(k => c[k]);
+  $('#cats').innerHTML = keys.filter(k => c[k]).map(k => `<div class="c ${k === CAT ? 'on' : ''}" data-c="${k}"><span>${esc(TAB === 'items' ? k : KIND[k])}</span><small>${c[k]}</small></div>`).join('');
+  $$('#cats .c').forEach(d => d.onclick = () => { CAT = d.dataset.c; drawCats(); drawList(); });
+  $('.chk').style.display = TAB === 'items' ? '' : 'none';
+}
+function drawList() {
+  const q = $('#q').value.toLowerCase(), only = $('#onlyDrops').checked;
+  let rows;
+  if (TAB === 'items') {
+    const list = ITEMS.filter(i => (q ? true : i.cat === CAT) && (!only || i.sources) && (!q || (i.name + ' ' + i.slot + ' ' + i.cat).toLowerCase().includes(q))).slice(0, 600);
+    rows = list.map(i => `<div class="it ${i.id === SEL ? 'on' : ''}" data-id="${esc(i.id)}"><span class="n">${esc(i.name)}</span>${i.exotic ? qchip('Exotic') : ''}${i.classified ? '<span class="chip q-Superior">Classified</span>' : ''}${i.store ? '<small>store</small>' : ''}<small>${i.slot ? esc(i.slot) + ' · ' : ''}${i.sources ? i.sources + ' places' : 'no drops'}</small></div>`);
+  } else {
+    const list = SOURCES.filter(s => (q ? true : s.kind === CAT) && (!q || (s.label + ' ' + s.sub).toLowerCase().includes(q))).slice(0, 800);
+    rows = list.map(s => `<div class="it ${s.key === SEL ? 'on' : ''}" data-k="${esc(s.key)}"><span class="n">${esc(s.label)}</span><small>${q ? esc(KIND[s.kind]) + ' · ' : ''}${esc(s.sub)}</small></div>`);
+  }
+  $('#list').innerHTML = rows.join('') || '<div class="empty2">Nothing here.</div>';
+  $$('#list .it').forEach(d => d.onclick = () => d.dataset.id ? showItem(d.dataset.id) : showSource(d.dataset.k));
+}
+function srcRow(r) {
+  const small = r.pool <= 12 && !r.backup;
+  const label = r.source.startsWith('npc:') && !r.count || r.kind === 'mission' || r.kind === 'vendor' || r.kind === 'cache'
+    ? `<a data-src="${esc(r.source.split('|')[0])}"><b>${esc(r.label)}</b></a>` : `<b>${esc(r.label)}</b>`;
+  return `<div class="src ${small ? 'small' : ''}"><div class="l">${label}<small>${esc(r.sub || '')}</small></div>
+    <div><small>${esc(r.group)}${r.event ? ' · during bonus events' : ''}${r.backup ? ' · backup list' : ''}</small><div>${(r.qualities || []).map(qchip).join('')}</div></div>
+    <div class="pool">1 of ${r.pool}${small ? ' <span class="ok">✓</span>' : ''}</div><div class="pool">${pct(r.chance)} roll</div></div>`;
+}
+async function showItem(id) {
+  SEL = id; $$('#list .it').forEach(d => d.classList.toggle('on', d.dataset.id === id));
+  $('#det').innerHTML = '<div class="empty2">Looking…</div>';
+  let d; try { d = await api('/api/loot/item?id=' + encodeURIComponent(id)); } catch (e) { $('#det').innerHTML = `<div class="empty2">${esc(e.message)}</div>`; return; }
+  const all = Object.values(d.groups).flat(), best = all.filter(r => r.pool <= 12 && !r.backup).slice(0, 6);
+  let h = `<h2>${esc(d.name)}</h2><div>${esc(d.cat)}${d.slot ? ' · ' + esc(d.slot) : ''} ${(d.qualities || []).map(qchip).join('')}${d.store ? '<span class="chip">Premium Credits store</span>' : ''}</div>`;
+  if (best.length) h += `<div class="best"><b>Best places to look</b> (small pools):<br>${best.map(r => `${esc(r.label)}${r.sub ? ' <span class="dim">(' + esc(r.sub) + ')</span>' : ''}, 1 of ${r.pool}`).join('<br>')}</div>`;
+  else if (all.length) h += `<p class="note">Only in general pools: it can drop in many places, none of them aimed at this item.</p>`;
+  for (const [k, rows] of Object.entries(d.groups)) {
+    h += `<h3>${esc(KIND[k] || k)} <span class="dim">(${rows.length})</span></h3>` + rows.slice(0, 60).map(srcRow).join('');
+    if (rows.length > 60) h += `<p class="note">… and ${rows.length - 60} more.</p>`;
+  }
+  if ((d.extra || []).length) h += `<h3>Also (from the Wardrobe)</h3>` + d.extra.map(x => `<div class="src"><div class="l" style="grid-column:1/-1"><b>${esc(x.text)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</div></div>`).join('');
+  if (!all.length && !(d.extra || []).length) h += `<p class="note" style="margin-top:14px">No loot table in the files picks this item. It may come from a reward that names it directly, the store, an event that ended, or nowhere (cut).${d.store ? ' It is a Premium Credits store item.' : ''}</p>`;
+  h += `<details><summary>Tags and file</summary><div class="note">${d.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}<br><span class="mono">${esc(d.file)}</span></div></details>`;
+  $('#det').innerHTML = h;
+  $$('#det [data-src]').forEach(a => a.onclick = () => showSource(a.dataset.src));
+}
+function groupHtml(g) {
+  return `<div class="grp"><div class="h"><b>${esc(g.label || 'Drop')}</b>${g.event ? '<span class="chip">bonus events</span>' : ''}${(g.qualities || []).map(qchip).join('')}<span class="dim">${pct(g.chance)} roll</span></div>
+    ${g.entries.map(e => e.table ? `<div class="ent"><b>${esc(e.label || 'Table')}</b> <span class="dim">rolls on another table:</span>${e.groups.map(groupHtml).join('')}</div>`
+      : `<div class="ent"><b>${esc(e.label || 'Items')}</b> <span class="dim">· ${e.count} item${e.count === 1 ? '' : 's'}${e.tags.length ? ' · tags ' + esc(e.tags.join(', ')) : ''}</span>
+        <div class="names">${e.sample.map(i => `<a data-id="${esc(i.id)}">${esc(i.name)}</a>`).join('')}${e.count > e.sample.length ? `<span class="dim">… and ${e.count - e.sample.length} more</span>` : ''}</div></div>`).join('')}</div>`;
+}
+async function showSource(key) {
+  SEL = key; $$('#list .it').forEach(d => d.classList.toggle('on', d.dataset.k === key));
+  $('#det').innerHTML = '<div class="empty2">Looking…</div>';
+  let d; try { d = await api('/api/loot/source?key=' + encodeURIComponent(key)); } catch (e) { $('#det').innerHTML = `<div class="empty2">${esc(e.message)}</div>`; return; }
+  let h = `<h2>${esc(d.label)}</h2><div class="dim">${esc(KIND[d.kind] || d.kind)}${d.sub ? ' · ' + esc(d.sub) : ''}</div>`;
+  for (const p of d.parts) {
+    h += `<h3>${esc(p.difficulty || 'Loot')} <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400">${esc(p.table)}</span></h3>` + p.groups.map(groupHtml).join('');
+  }
+  h += `<details><summary>File</summary><div class="note mono">${esc(d.file)}</div></details>`;
+  $('#det').innerHTML = h;
+  $$('#det [data-id]').forEach(a => a.onclick = () => { if (TAB !== 'items') switchTab('items'); showItem(a.dataset.id); });
+}
+async function switchTab(t) {
+  TAB = t; $$('.tabs2 button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  if (t === 'sources' && !SOURCES) SOURCES = (await api('/api/loot/sources')).sources;
+  CAT = t === 'items' ? 'Weapons' : 'mission'; drawCats(); drawList();
+}
+$$('.tabs2 button').forEach(b => b.onclick = () => switchTab(b.dataset.t));
+$('#q').oninput = () => drawList();
+$('#onlyDrops').onchange = () => { drawCats(); drawList(); };
+(async () => { await DT.mount('textures', $('header')); load().catch(e => $('#cats').innerHTML = `<div class="empty2">${esc(e.message)}</div>`); })();
+</script>
+</body>
+</html>

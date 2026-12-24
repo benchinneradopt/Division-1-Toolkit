@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gear Visibility - Division Toolkit</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+.gv{flex:1;display:grid;grid-template-columns:320px 1fr 380px;min-height:0}
+.col{min-height:0;overflow:auto;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px}
+.lock{margin:10px;padding:10px 14px;border:1px solid #6b4a1c;background:#2a2116;border-radius:8px;color:#f2d3a6;font-size:13px;display:flex;gap:10px;align-items:center}
+.list .it{font:12px var(--mono)}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.views figure{margin:0;background:#0b0c0f;border:1px solid var(--line);border-radius:8px;padding:8px}
+.views figcaption{font-size:12px;color:var(--dim)}
+canvas{width:100%;height:auto;display:block}
+.part{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid #22262b;font-size:13px}
+.part small{display:block;color:var(--dim);font:11px var(--mono)}
+.ok{color:#7fd3a4}.bad{color:#f09a94}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--dim)}
+.toggle{display:flex;gap:10px;align-items:center;padding:10px;border:1px dashed #4a5058;border-radius:8px;color:var(--dim);margin-top:10px}
+</style>
+</head>
+<body class="dt-app">
+<header><h1>DIVISION <span>GEAR VISIBILITY</span></h1><span class="status">hide backpack parts and stowed weapons · cosmetic, solo PvE</span>
+  <a class="dt-small" href="/studio" style="text-decoration:none;padding:6px 10px;margin-left:10px">← Texture Studio</a></header>
+<div class="lock" style="border-color:#2c5a40;background:#16271e;color:#bfe6cf">✓ <div id="lockText"><b>Unlocked in 1.5.0.</b> Build and check an edit, then add it to a pack: Play modded installs it like a texture and puts the original back when the game closes. Exported packs keep only the recipe (which bones), so no game model is ever shared.</div></div>
+<div class="gv">
+  <div class="col">
+    <div class="card">
+      <div class="row"><input type="search" id="q" placeholder="Search backpack models" style="flex:1"><button class="btn sec" id="qBtn">Find</button></div>
+      <label class="muted" style="font-size:12px;display:block;margin-top:6px"><input type="checkbox" id="all"> show all player gear models (view only)</label>
+      <div class="muted" id="count" style="font-size:12px;margin-top:6px"></div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="col">
+    <div class="card" id="intro">
+      <h3 style="margin-top:0">How it works</h3>
+      <p style="font-size:13px">Each backpack model carries its own small skeleton. Your stowed weapon hangs from <span class="mono">Backpack_Weapon_Attach</span>; pouches, knife, bottle, gas mask and skill items have their own attach points. Shrinking one of these bones to 1/1000 of its size should make whatever hangs from it practically invisible, while the weapon in your hands (on your hand bone) stays normal.</p>
+      <p style="font-size:13px">The toolkit only edits those bones (9 numbers per bone) in player backpack models. The file keeps its size, and everything is checked before you see it. Buildings, the world, NPCs and effects can't be edited here.</p>
+      <p class="muted" style="font-size:12px">Pick a backpack on the left.</p>
+    </div>
+    <div id="view" style="display:none">
+      <div class="card">
+        <div class="row"><div style="flex:1;min-width:0"><b id="mName" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span class="muted mono" id="mInfo"></span></div>
+          <label class="muted" style="font-size:12px"><input type="checkbox" id="after" checked> show with parts hidden</label></div>
+        <div class="views" style="margin-top:8px">
+          <figure><figcaption>From behind</figcaption><canvas id="cvBack" width="520" height="560"></canvas></figure>
+          <figure><figcaption>From the side</figcaption><canvas id="cvSide" width="520" height="560"></canvas></figure>
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:6px"><span style="color:#8a929b">■</span> character bones · <span style="color:#F28C28">■</span> backpack bones · <span style="color:#f09a94">■</span> hidden · the dashed line is where the stowed weapon hangs</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h3 style="margin-top:0">Parts</h3>
+      <div id="parts" class="muted" style="font-size:13px">No model selected.</div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="build" disabled>Build edited copy &amp; check</button></div>
+      <div class="toggle" style="display:block"><b>Use in game</b><div class="muted" style="font-size:12px;margin:4px 0 8px">After a successful check, add the edit to a pack and switch the pack on in Pack Manager.</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:6px"><select id="gPack"></select><button class="btn sec" id="gAdd" disabled>Add to pack</button></div></div>
+    </div>
+    <div class="card" id="repCard" style="display:none"><h3 style="margin-top:0">Check results</h3><div id="rep"></div></div>
+  </div>
+</div>
+<script src="/static/common.js"></script>
+<script>
+let M = null, HIDE = new Set();
+const short = n => n.split('/').slice(-2).join('/');
+async function find() {
+  const r = await api('/api/mods/gear_models?' + new URLSearchParams({q: $('#q').value, all: $('#all').checked ? 1 : 0}));
+  $('#count').textContent = `${fmt(r.total)} models${r.total > r.items.length ? ' (first ' + r.items.length + ')' : ''}`;
+  $('#list').innerHTML = r.items.map(n => `<div class="it" data-n="${esc(n)}" title="${esc(n)}">${esc(short(n))}</div>`).join('');
+  $$('#list .it').forEach(d => d.onclick = () => { $$('#list .it').forEach(x => x.classList.toggle('on', x === d)); open(d.dataset.n); });
+}
+$('#qBtn').onclick = find; $('#q').onkeydown = e => { if (e.key === 'Enter') find(); }; $('#all').onchange = find;
+
+async function open(name) {
+  try { M = await api('/api/mods/gear_bones?name=' + encodeURIComponent(name)); }
+  catch (e) { DT.toast(e.message, true); return; }
+  HIDE = new Set(M.bones.some(b => b.name === 'Backpack_Weapon_Attach') ? ['Backpack_Weapon_Attach'] : []);
+  $('#intro').style.display = 'none'; $('#view').style.display = '';
+  $('#mName').textContent = short(name); $('#mName').title = name;
+  $('#mInfo').textContent = `${M.bones.length} bones · ${M.bones.filter(b => b.hideable).length} can be hidden`;
+  const hid = M.bones.filter(b => b.hideable);
+  $('#parts').innerHTML = hid.length ? hid.map(b => `<label class="part"><input type="checkbox" data-b="${esc(b.name)}" ${HIDE.has(b.name) ? 'checked' : ''}><div>${esc(b.label || b.name)}<small>${esc(b.name)}</small></div></label>`).join('')
+    : '<span class="muted">Nothing in this model can be hidden (only backpack models have editable parts).</span>';
+  $$('#parts input').forEach(c => c.onchange = () => { c.checked ? HIDE.add(c.dataset.b) : HIDE.delete(c.dataset.b); draw(); upd(); });
+  $('#repCard').style.display = 'none';
+  upd(); draw();
+}
+let BUILT = null;
+function upd() { $('#build').disabled = !M || !HIDE.size; $('#gAdd').disabled = !BUILT || !M || BUILT !== M.name + '|' + [...HIDE].sort().join(','); }
+$('#after').onchange = draw;
+
+function hiddenSet() {
+  const out = new Set();
+  if (!$('#after').checked) return out;
+  M.bones.forEach(b => { if (HIDE.has(b.name) || (b.parent >= 0 && out.has(b.parent))) out.add(b.index); });
+  return out;
+}
+function draw() {
+  if (!M) return;
+  const hid = hiddenSet(), bp = new Set();
+  M.bones.forEach(b => { if (b.name.startsWith('Backpack') || /_Attach$/.test(b.name) || (b.parent >= 0 && bp.has(b.parent) && !/^(Spine|Neck|Head|Left|Right|Hips)/.test(b.name))) bp.add(b.index); });
+  [['#cvBack', 0], ['#cvSide', 2]].forEach(([sel, ax]) => {
+    const cv = $(sel), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    const pts = M.bones.map(b => [b.pos[ax], b.pos[1]]);
+    let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+    const pad = 0.25, s = Math.min(W / (x1 - x0 + 2 * pad), H / (y1 - y0 + 2 * pad));
+    const X = v => (v - (x0 + x1) / 2) * s * (ax === 2 ? -1 : 1) + W / 2, Y = v => H - ((v - y0 + pad) * s);
+    g.strokeStyle = '#1e2227'; g.lineWidth = 1;
+    for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(X(k * 0.25 + (x0 + x1) / 2), 0); g.lineTo(X(k * 0.25 + (x0 + x1) / 2), H); g.stroke(); }
+    M.bones.forEach(b => {
+      if (b.parent < 0) return;
+      const p = M.bones[b.parent], h = hid.has(b.index);
+      g.strokeStyle = h ? 'rgba(240,154,148,.35)' : bp.has(b.index) ? '#F28C28' : '#8a929b';
+      g.setLineDash(h ? [4, 4] : []); g.lineWidth = bp.has(b.index) ? 3 : 2;
+      g.beginPath(); g.moveTo(X(p.pos[ax]), Y(p.pos[1])); g.lineTo(X(b.pos[ax]), Y(b.pos[1])); g.stroke();
+    });
+    g.setLineDash([]);
+    M.bones.forEach(b => {
+      const h = hid.has(b.index), r = bp.has(b.index) ? 5 : 3;
+      g.fillStyle = h ? '#f09a94' : bp.has(b.index) ? '#F28C28' : '#8a929b';
+      g.beginPath(); g.arc(X(b.pos[ax]), Y(b.pos[1]), h ? 3 : r, 0, 7); g.fill();
+      if (b.name === 'Backpack_Weapon_Attach') {
+        const x = X(b.pos[ax]), y = Y(b.pos[1]);
+        g.strokeStyle = h ? 'rgba(240,154,148,.35)' : '#e6e8eb'; g.setLineDash([6, 5]); g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x - 0.35 * s * (ax === 2 ? 0.2 : 1), y + 0.32 * s); g.lineTo(x + 0.35 * s * (ax === 2 ? 0.2 : 1), y - 0.32 * s); g.stroke(); g.setLineDash([]);
+        g.fillStyle = h ? '#f09a94' : '#e6e8eb'; g.font = '12px Segoe UI, sans-serif';
+        g.fillText(h ? 'stowed weapon: hidden' : 'stowed weapon', x + 8, y - 8);
+      }
+    });
+  });
+}
+
+$('#build').onclick = async () => {
+  $('#build').disabled = true; $('#repCard').style.display = '';
+  $('#rep').innerHTML = '<span class="muted">Building the edited copy and running the installer check without touching the game (about 10-20 s)…</span>';
+  try {
+    const r = await api('/api/mods/gear_build', {name: M.name, hide: [...HIDE]});
+    const d = r.dry_run || {};
+    BUILT = r.ok && d.ok ? M.name + '|' + [...HIDE].sort().join(',') : null;
+    $('#rep').innerHTML = `<div class="${r.ok && d.ok ? 'ok' : 'bad'}"><b>${r.ok && d.ok ? '✓ Works: the edit is valid and the installer could place it.' : '✕ Problem found'}</b></div>
+      ${r.problems && r.problems.length ? `<ul class="bad">${r.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+      <div class="kv" style="margin-top:8px">
+        <span>Hidden</span><span>${r.hidden.map(esc).join(', ')}</span>
+        <span>File size</span><span>${fmt(r.size)} bytes (unchanged)</span>
+        <span>Bytes changed</span><span>${fmt(r.bytes_changed)} (only those bones)</span>
+        <span>Index check</span><span>${d.files ? (d.files.every(f => f.reads_back) ? 'edited model reads back exactly' : 'read-back failed') : '-'}</span>
+        <span>Other files</span><span>${d.others_checked ? `${fmt(d.others_unchanged)} of ${fmt(d.others_checked)} unchanged` : '-'}</span>
+        <span>Would use</span><span class="mono">${esc(d.package || '-')} (now: ${esc(d.slot_was || '-')})</span>
+        <span>Game folder</span><span>not touched</span>
+      </div>
+      <p class="muted" style="font-size:12px">Edited copy for study: <span class="mono">${esc(r.file)}</span> (+ report). ${esc(r.note)}</p>`;
+  } catch (e) { $('#rep').innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+  upd();
+};
+async function packs(sel) {
+  const P = await api('/api/mods/packs');
+  $('#gPack').innerHTML = P.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('') + '<option value="__new">+ New pack "Gear visibility"</option>';
+}
+$('#gAdd').onclick = async () => {
+  let id = $('#gPack').value;
+  if (id === '__new') { id = (await api('/api/mods/new', {name: 'Gear visibility', description: 'Hidden backpack parts (Gear Visibility).'})).id; }
+  const r = await api('/api/mods/add_model', {id, target: M.name, hide: [...HIDE]});
+  if (r.ok) { DT.toast('Added. Switch the pack on in Pack Manager, then Play modded.'); packs(id); }
+  else DT.toast((r.problems || []).join(' ') || 'Could not add', true);
+};
+(async () => { await DT.mount('textures', $('header')); find(); packs(); })();
+</script>
+</body>
+</html>

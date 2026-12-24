@@ -1,0 +1,16 @@
+# Never commit anything taken from the game
+output/
+*.dds
+*.wem
+*.bnk
+*.sdfdata
+*.sdftoc
+*.mmb
+# Python / build leftovers
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+tools/
+.buildenv/
