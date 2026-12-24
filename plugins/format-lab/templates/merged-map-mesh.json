@@ -1,9 +1,0 @@
-{"name": "Map mesh (MergedMesh .mmb)", "match": "mergedmesh\\.mmb$", "fields": [
- {"name": "magic", "type": "char", "length": 3}, {"name": "version", "type": "u8"},
- {"name": "file_size", "type": "u32"}, {"name": "zero", "type": "u32"}, {"name": "one", "type": "u32"},
- {"name": "name_length", "type": "u16"}, {"name": "name", "type": "char", "length": "name_length"},
- {"name": "bbox_min", "type": "f32", "count": 3}, {"name": "bbox_max", "type": "f32", "count": 3},
- {"at": "0x9c", "name": "vertex_count", "type": "u32"}, {"name": "index_count", "type": "u32"},
- {"at": "0xa8", "name": "vertices", "type": "struct", "count": "vertex_count", "fields": [
-   {"name": "x", "type": "i16"}, {"name": "y", "type": "i16"}, {"name": "z", "type": "i16"}, {"name": "scale", "type": "i16"}]}
-]}

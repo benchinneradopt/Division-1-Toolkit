@@ -1,7 +1,0 @@
-{"name": "Wwise sound (.wem RIFF)", "match": "\\.wem$", "fields": [
- {"name": "riff", "type": "char", "length": 4}, {"name": "size", "type": "u32"}, {"name": "wave", "type": "char", "length": 4},
- {"name": "fmt_id", "type": "char", "length": 4}, {"name": "fmt_size", "type": "u32"},
- {"name": "codec", "type": "u16", "hex": true}, {"name": "channels", "type": "u16"}, {"name": "sample_rate", "type": "u32"},
- {"name": "avg_bytes_per_sec", "type": "u32"}, {"name": "block_align", "type": "u16"}, {"name": "bits", "type": "u16"},
- {"name": "extra_size", "type": "u16"}, {"name": "extra", "type": "bytes", "length": "extra_size"}
-]}

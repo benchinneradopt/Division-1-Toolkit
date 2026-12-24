@@ -1,8 +1,0 @@
-{
-  "name": "Hardcore survival needs",
-  "description": "Hunger, thirst, disease and cold build up twice as fast (Survival mode rates).",
-  "author": "Division Toolkit example",
-  "rules": [
-    {"files": "^rejuice/survivalmechanicssettings\\.rejuice$", "field": "myHungerRate|myThirstRate|myDiseaseRate|myColdRate", "op": "mul", "value": 2, "why": "survival rates x2"}
-  ]
-}

@@ -1,7 +1,0 @@
-{"name": "Model header (.mmb)", "match": "\\.mmb$", "fields": [
- {"name": "magic", "type": "char", "length": 3}, {"name": "version", "type": "u8"},
- {"name": "file_size", "type": "u32"}, {"name": "unknown_a", "type": "u32"}, {"name": "unknown_b", "type": "u32"},
- {"name": "name_length", "type": "u16"}, {"name": "name", "type": "char", "length": "name_length"},
- {"name": "bbox_min", "type": "f32", "count": 3}, {"name": "bbox_max", "type": "f32", "count": 3},
- {"name": "next_32_bytes", "type": "u32", "count": 8, "hex": true}
-]}

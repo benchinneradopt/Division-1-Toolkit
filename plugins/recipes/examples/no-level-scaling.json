@@ -1,9 +1,0 @@
-{
-  "name": "No level scaling",
-  "description": "Enemies don't get tougher with gear score brackets or level gaps.",
-  "author": "Division Toolkit example",
-  "rules": [
-    {"files": "^rejuice/difficultybracketscaling\\.rejuice$", "field": "myBracketHealthBaseScaling", "op": "set", "value": 1.0, "why": "no gear-score health bracket"},
-    {"files": "^juice/combat/levelbalancing\\.juice$", "field": "myDamageModEvP", "op": "set", "value": 1.0, "why": "no level-gap damage bonus"}
-  ]
-}

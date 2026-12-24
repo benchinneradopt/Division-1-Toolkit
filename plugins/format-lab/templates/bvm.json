@@ -1,6 +1,0 @@
-{"name": "BVM map data (string table)", "match": "\\.(mbucket|mbuilding|mgraphobject|mcompoundnode)$", "fields": [
- {"name": "magic", "type": "char", "length": 4},
- {"name": "string_count", "type": "varint6"},
- {"name": "strings", "type": "struct", "count": "string_count", "fields": [
-   {"name": "length", "type": "varint6"}, {"name": "text", "type": "char", "length": "length"}]}
-]}
