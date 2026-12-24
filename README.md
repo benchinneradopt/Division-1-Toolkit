@@ -1,6 +1,8 @@
 # Division Toolkit
 
-<img width="280" height="336" alt="Division-Toolkit-part-and-piece-editing" src="https://github.com/user-attachments/assets/f804500f-f171-4c18-b295-d1d6281696f3" />
+<img width="1920" height="1080" alt="00-Division-Toolkit-1 5" src="https://github.com/user-attachments/assets/9ad2d120-6bc3-418f-8216-33afef482fce" />
+
+> **Use at your own risk.** Not made or approved by Ubisoft or Massive Entertainment. Ubisoft's terms don't allow changing game files, so using mods could get your account banned. Mods are cosmetic and for solo PvE only: never use them in the Dark Zone or with other players.
 
 **All-in-one desktop modding toolkit for Tom Clancy's The Division (2016, PC).**
 Customize your agent's look, manage cosmetic mod packs, and explore the game's files, models, animations, audio and loot data.
@@ -9,11 +11,11 @@ Customize your agent's look, manage cosmetic mod packs, and explore the game's f
 
 **[Download the latest release](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest)** · **[Nexus Mods](https://www.nexusmods.com/tomclancysthedivision/mods/29)** · **[Changelog](CHANGELOG.md)** · **[Modding guide](GUIDE.md)**
 
-Division Toolkit 1.5.0 <img width="1920" height="1080" alt="00-Division-Toolkit-1 5" src="https://github.com/user-attachments/assets/9ad2d120-6bc3-418f-8216-33afef482fce" />
+Division Toolkit 1.5.0 
+
+<img width="280" height="336" alt="Division-Toolkit-part-and-piece-editing" src="https://github.com/user-attachments/assets/f804500f-f171-4c18-b295-d1d6281696f3" />
 
 **[Mod Development](https://www.youtube.com/watch?v=VU7tzFm2nxc)** · **[Mod Install](https://www.youtube.com/watch?v=VGIBpbk45O8)** <-- **Video Guides**
-
-> **Use at your own risk.** Not made or approved by Ubisoft or Massive Entertainment. Ubisoft's terms don't allow changing game files, so using mods could get your account banned. Mods are cosmetic and for solo PvE only: never use them in the Dark Zone or with other players.
 
 The toolkit contains **no game files**. It reads your own install and changes nothing, except while you play with mods: then it installs your packs for that session and puts the original files back when the game closes.
 
