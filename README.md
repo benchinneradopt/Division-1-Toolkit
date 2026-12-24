@@ -7,7 +7,8 @@ Customize your agent's look, manage cosmetic mod packs, and explore the game's f
 
 **[Download the latest release](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest)** · **[Nexus Mods](https://www.nexusmods.com/tomclancysthedivision/mods/29)** · **[Changelog](CHANGELOG.md)** · **[Modding guide](GUIDE.md)**
 
-![Division Toolkit 1.5.0]([docs/hero.png](https://github.com/benchinneradopt/Division-1-Toolkit/releases/tag/1.5.0))
+![Division Toolkit 1.5.0]([<img width="1920" height="1080" alt="00-Division-Toolkit-1 5" src="https://github.com/user-attachments/assets/9ad2d120-6bc3-418f-8216-33afef482fce" />
+])
 
 > **Use at your own risk.** Not made or approved by Ubisoft or Massive Entertainment. Ubisoft's terms don't allow changing game files, so using mods could get your account banned. Mods are cosmetic and for solo PvE only: never use them in the Dark Zone or with other players.
 
