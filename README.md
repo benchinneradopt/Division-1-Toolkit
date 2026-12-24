@@ -5,9 +5,9 @@ Customize your agent's look, manage cosmetic mod packs, and explore the game's f
 
 ![Version](https://img.shields.io/badge/version-1.5.0-f28c28) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555) ![License](https://img.shields.io/badge/license-MIT-555) ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20UA%20%7C%20RU-555)
 
-**[Download the latest release]** · **[Nexus Mods](https://www.nexusmods.com/tomclancysthedivision/mods/29)** · **[Changelog](CHANGELOG.md)** · **[Modding guide](GUIDE.md)**
+**[Download the latest release](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest)** · **[Nexus Mods](https://www.nexusmods.com/tomclancysthedivision/mods/29)** · **[Changelog](CHANGELOG.md)** · **[Modding guide](GUIDE.md)**
 
-![Division Toolkit 1.5.0](docs/hero.png)
+![Division Toolkit 1.5.0]([docs/hero.png](https://github.com/benchinneradopt/Division-1-Toolkit/releases/tag/1.5.0))
 
 > **Use at your own risk.** Not made or approved by Ubisoft or Massive Entertainment. Ubisoft's terms don't allow changing game files, so using mods could get your account banned. Mods are cosmetic and for solo PvE only: never use them in the Dark Zone or with other players.
 
