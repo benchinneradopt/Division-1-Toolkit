@@ -1,21 +1,52 @@
+<div align="center">
+
 # Division Toolkit
 
-<img width="1920" height="1080" alt="00-Division-Toolkit-1 5" src="https://github.com/user-attachments/assets/9ad2d120-6bc3-418f-8216-33afef482fce" />
+<a href="https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest"><img alt="Version 1.5.0" src="https://img.shields.io/badge/version-1.5.0-f28c28"></a>
+<a href="#how-to-install"><img alt="Platform: Windows | Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-555"></a>
+<a href="#features"><img alt="Languages: EN | UA | RU" src="https://img.shields.io/badge/languages-EN%20%7C%20UA%20%7C%20RU-555"></a>
+
+<a href="https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest"><img src="docs/readme/btn-download.png" alt="Download the latest release" width="200"></a>
+<a href="https://www.nexusmods.com/tomclancysthedivision/mods/29"><img src="docs/readme/btn-nexus.png" alt="Nexus Mods page" width="200"></a>
+<a href="CHANGELOG.md"><img src="docs/readme/btn-changelog.png" alt="Changelog" width="200"></a>
+<a href="GUIDE.md"><img src="docs/readme/btn-guide.png" alt="Modding guide" width="200"></a>
+
+<img width="1920" height="1080" alt="Division Toolkit 1.5" src="https://github.com/user-attachments/assets/9ad2d120-6bc3-418f-8216-33afef482fce" />
+
+### Explore every asset in Tom Clancy's The Division (PC)
+
+Browse weapons, outfits, textures, audio, maps and game data in one desktop app. Create texture mods, inspect gameplay values, preview 3D models and research the Snowdrop engine without reverse-engineering tools.
+
+✅ No game files included<br>
+✅ Works with your own installation<br>
+✅ Windows and Linux<br>
+✅ One-click download from Releases
+
+</div>
 
 > **Use at your own risk.** Not made or approved by Ubisoft or Massive Entertainment. Ubisoft's terms don't allow changing game files, so using mods could get your account banned. Mods are cosmetic and for solo PvE only: never use them in the Dark Zone or with other players.
 
-**All-in-one desktop modding toolkit for Tom Clancy's The Division (2016, PC).**
-Customize your agent's look, manage cosmetic mod packs, and explore the game's files, models, animations, audio and loot data.
+<div align="center">
 
-![Version](https://img.shields.io/badge/version-1.5.0-f28c28) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555) ![License](https://img.shields.io/badge/license-MIT-555) ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20UA%20%7C%20RU-555)
+<img width="280" height="336" alt="Part and piece editing in Outfit Studio" src="https://github.com/user-attachments/assets/f804500f-f171-4c18-b295-d1d6281696f3" />
 
-**[Download the latest release](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest)** · **[Nexus Mods](https://www.nexusmods.com/tomclancysthedivision/mods/29)** · **[Changelog](CHANGELOG.md)** · **[Modding guide](GUIDE.md)**
+### Video guides
 
-Division Toolkit 1.5.0 
+<table>
+<tr>
+<td align="center" width="50%">
+<a href="https://www.youtube.com/watch?v=VU7tzFm2nxc"><img src="docs/readme/video-mod-development.jpg" alt="Watch the Mod Development video guide (for modders)" width="400"></a>
+<br><b><a href="https://www.youtube.com/watch?v=VU7tzFm2nxc">Mod Development</a></b><br>For modders: make texture, sound and emote mods
+</td>
+<td align="center" width="50%">
+<a href="https://www.youtube.com/watch?v=VGIBpbk45O8"><img src="docs/readme/video-mod-install.jpg" alt="Watch the Mod Install video guide (for players)" width="400"></a>
+<br><b><a href="https://www.youtube.com/watch?v=VGIBpbk45O8">Mod Install</a></b><br>For players: install mods from Nexus and play
+</td>
+</tr>
+</table>
 
-<img width="280" height="336" alt="Division-Toolkit-part-and-piece-editing" src="https://github.com/user-attachments/assets/f804500f-f171-4c18-b295-d1d6281696f3" />
-
-**[Mod Development](https://www.youtube.com/watch?v=VU7tzFm2nxc)** · **[Mod Install](https://www.youtube.com/watch?v=VGIBpbk45O8)** <-- **Video Guides**
+</div>
 
 The toolkit contains **no game files**. It reads your own install and changes nothing, except while you play with mods: then it installs your packs for that session and puts the original files back when the game closes.
 
@@ -51,21 +82,30 @@ The app has two sections: **Play with mods** for players and **Make mods** for m
 
 **Play buttons:** **▶ Play** starts the game with your switched-on mods (through Play modded and its checklist). **▷ Play vanilla** starts it with the original files only.
 
-## Getting started
+## How to install
 
-**Requirements:** Windows 10/11 or Linux, and your own copy of The Division (Steam or Ubisoft Connect).
+**You need:** Windows 10/11 or Linux, and your own copy of The Division (Steam or Ubisoft Connect).
 
-| | |
-| --- | --- |
-| **Windows** | Download `DivisionToolkit-windows.zip` from [Releases](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest), unzip, run `Division Toolkit.exe`. Keep `_internal` next to it. |
-| **Linux** | Download the Linux tarball, unpack, run `division-toolkit`. Or build it with `./build_linux.sh`. |
-| **From source** | Python 3.10+ and `pip install PySide6`, then `python3 division_app.py` (or `Division Toolkit.bat` on Windows). |
+**Windows**
+1. Download `DivisionToolkit-windows.zip` from [Releases](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest).
+2. Unzip it anywhere. Keep the `_internal` folder next to the program.
+3. Run `Division Toolkit.exe`. On first launch the setup guide finds your game folder, sets an output folder, and asks before installing anything optional. Settings are kept between versions.
 
-A setup guide runs on first launch: it finds your game folder, sets an output folder, and asks before installing anything optional. Settings are kept between versions.
+**Linux:** download the Linux tarball from [Releases](https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest), unpack it and run `division-toolkit`. Or build it with `./build_linux.sh`.
 
-**Optional extras** (only if you want them): **vgmstream** to play sounds (downloaded from its official GitHub release when you click Install), **Wwise** for Replace audio, **Blender** for emote edits. For Wwise and Blender the toolkit only opens the official download page.
+**From source:** [Python](https://www.python.org/downloads/) 3.10+ and `pip install PySide6` ([PySide6](https://pypi.org/project/PySide6/)), then `python3 division_app.py` (or `Division Toolkit.bat` on Windows).
 
-**Build it yourself:** `Build exe.bat` (Windows) or `./build_linux.sh` (Linux) builds the program with PyInstaller from exactly these files.
+### Install a mod from Nexus
+
+Prefer video? Watch the [Mod Install guide](https://www.youtube.com/watch?v=VGIBpbk45O8).
+
+1. Download the mod's `.zip` from Nexus. No need to unzip it.
+2. In the toolkit, open **Pack Manager**, click **Install a mod** and pick the file.
+3. Make sure the pack is ticked in the load order, then press **▶ Play**. The original files are put back when the game closes.
+
+**Optional extras** (only if you want them): [vgmstream](https://github.com/vgmstream/vgmstream) to play sounds (downloaded from its official GitHub release when you click Install), [Wwise](https://www.audiokinetic.com/) for Replace audio, [Blender](https://www.blender.org/download/) for emote edits. For Wwise and Blender the toolkit only opens the official download page.
+
+**Build it yourself:** `Build exe.bat` (Windows) or `./build_linux.sh` (Linux) builds the program with [PyInstaller](https://pyinstaller.org/) from exactly these files.
 
 ## Safety
 
