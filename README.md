@@ -1,6 +1,6 @@
 <div align="center">
 
-# Division Toolkit
+# DivisionToolKit
 
 <a href="https://github.com/benchinneradopt/Division-1-Toolkit/releases/latest"><img alt="Version 1.5.0" src="https://img.shields.io/badge/version-1.5.0-f28c28"></a>
 <a href="#how-to-install"><img alt="Platform: Windows | Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555"></a>
